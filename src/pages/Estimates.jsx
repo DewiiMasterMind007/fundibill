@@ -15,7 +15,9 @@ import whatsappIcon from '../../public/whatsapp icon.png'
 import { getBankingDetails, createBankingSnapshot } from '../utils/bankingDetails'
 import BankingDetailsSelector from '../components/BankingDetailsSelector'
 import { getClientContacts } from '../utils/clientContacts'
-import { saveDocument, loadDocument, normalizeItems, findUnnamedPricedLines, computeTotals, checkIntegrity } from '../utils/documentSave'
+import { saveDocument, loadDocument, normalizeItems, draftItems, findUnnamedPricedLines, computeTotals, checkIntegrity } from '../utils/documentSave'
+import useAutosave from '../hooks/useAutosave'
+import AutosaveIndicator from '../components/AutosaveIndicator'
 import IntegrityBanner from '../components/IntegrityBanner'
 import LineMoveButtons from '../components/LineMoveButtons'
 import LineOrderNotice from '../components/LineOrderNotice'
@@ -668,7 +670,7 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
   // Totals are computed from exactly the lines that get saved (named lines only).
   const discountsOn   = !!settings?.discounts_enabled
   const discountValue = discountsOn ? (Number(form.discount_value) || 0) : 0
-  const { gross: grossTotal, total, subtotal, vatAmount } = computeTotals(normalizeItems(lineItems), {
+  const { gross: grossTotal, total, subtotal, vatAmount } = computeTotals(draftItems(lineItems), {
     vatEnabled: form.vat_enabled, discountsOn, discountType: form.discount_type, discountValue,
   })
   const discountAmt     = discountsOn
@@ -738,12 +740,118 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
   function currentSnapshot() {
     return JSON.stringify({
       f: [form.estimate_number, form.client_id, form.issue_date, form.expiry_date, form.notes, form.vat_enabled, form.discount_value, form.discount_type],
-      l: normalizeItems(lineItems),
+      l: draftItems(lineItems),
       b: [bankingDetailId, showBankingDetails],
     })
   }
 
+  // ── Autosave (drafts) ───────────────────────────────────────────────────────
+  // Every pause in typing stores the quote on the server, so it is never lost and is
+  // identical on every device. Only drafts autosave; a quote that has been sent/approved
+  // keeps its explicit Save button (and warns on leaving with unsaved changes).
+  const busyRef = useRef(false)
+  const lastSavedNumberRef = useRef(estimate?.estimate_number || null)
+  const isDraft = (estimate?.status ?? 'draft') === 'draft' && form.status === 'draft'
+  const autosaveEnabled = !isReadOnly && isDraft && integrity.ok && bankingLoaded
+  const snapshot = currentSnapshot()
+
+  async function autosaveDraft() {
+    if (busyRef.current) return { retry: true }
+    const items = draftItems(lineItems)
+    if (!form.client_id) return { skipped: 'Choose a client and add a line item to start saving this quote automatically.' }
+    if (items.length === 0) return { skipped: 'Add a line item to start saving this quote automatically.' }
+    if (!form.estimate_number || !form.issue_date || !form.expiry_date) return { skipped: 'Fill in the quote number and dates to start saving automatically.' }
+
+    const knownId = currentEstimateIdRef.current || estimate?.id || null
+    if (!knownId || form.estimate_number !== lastSavedNumberRef.current) {
+      const { data: clash, error: clashErr } = await supabase
+        .from('estimates').select('id').eq('user_id', user.id).eq('estimate_number', form.estimate_number).limit(1)
+      if (clashErr) throw new Error(clashErr.message)
+      if (clash?.[0]?.id && clash[0].id !== knownId) {
+        throw new Error(`Quote number ${form.estimate_number} is already in use. Change the number to keep saving.`)
+      }
+    }
+    const header = buildHeader()
+    if (knownId) {
+      // Another device may have sent, paid or approved this quote since it was opened here;
+      // never push a stale draft over that, and never touch status/payment fields from autosave.
+      const { data: live, error: liveErr } = await supabase.from('estimates').select('status').eq('id', knownId).maybeSingle()
+      if (liveErr) throw new Error(liveErr.message)
+      if (live && live.status !== 'draft') throw new Error('This quote is no longer a draft (it was changed elsewhere). Reload it before editing.')
+      delete header.status
+    }
+    const saved = await saveDocument(supabase, 'estimate', { id: knownId, userId: user.id, header, items })
+    currentEstimateIdRef.current = saved.id
+    lastSavedNumberRef.current = form.estimate_number
+  }
+
+  const autosave = useAutosave({ snapshot, baselineRef: savedSnapshotRef, enabled: autosaveEnabled, save: autosaveDraft })
+
+  const manualDirty = !isReadOnly && !autosaveEnabled && !!estimate?.id && savedSnapshotRef.current !== null && savedSnapshotRef.current !== snapshot
+  useEffect(() => {
+    if (!manualDirty) return
+    const warn = e => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [manualDirty])
+
+  async function goBack() {
+    await autosave.flush()
+    onBack()
+  }
+
+  function buildHeader(overrideStatus) {
+    return {
+      estimate_number: form.estimate_number,
+      client_id: form.client_id || null,
+      issue_date: form.issue_date,
+      expiry_date: form.expiry_date,
+      notes: form.notes || null,
+      vat_enabled: form.vat_enabled,
+      vat_rate: form.vat_enabled ? 15 : 0,
+      subtotal,
+      vat_amount: vatAmount,
+      total,
+      status: overrideStatus || form.status,
+      discount_value: discountsOn ? (Number(form.discount_value) || 0) : 0,
+      discount_type:  discountsOn ? (form.discount_type || 'percent') : null,
+      banking_details_snapshot: bankingSnapshot,
+      show_banking_details: showBankingDetails,
+    }
+  }
+
+  // Auto-save new catalog items — then refresh the in-memory catalog so
+  // autocomplete suggestions update immediately without a page reload.
+  // Not run by autosave: half-typed names must not become catalog entries.
+  async function syncCatalog(items) {
+    const catalogNames = new Set(catalog.map(c => c.name.toLowerCase()))
+    let catalogChanged = false
+    for (const li of items) {
+      if ((li.item_name || '').trim() && !catalogNames.has(li.item_name.toLowerCase())) {
+        const { error: itemErr } = await supabase.from('items').insert({
+          name: li.item_name, description: li.description || null,
+          unit_price: li.unit_price, user_id: user.id,
+        })
+        if (!itemErr) catalogChanged = true
+      }
+    }
+    if (catalogChanged) refreshCatalog()
+  }
+
+  // Explicit saves never overlap an autosave: busyRef makes a running autosave
+  // step aside, and settle() waits for one that is already in flight.
   async function handleSave(overrideStatus) {
+    if (saving || busyRef.current) return null
+    busyRef.current = true
+    try {
+      await autosave.settle()
+      return await handleSaveNow(overrideStatus)
+    } finally {
+      busyRef.current = false
+    }
+  }
+
+  async function handleSaveNow(overrideStatus) {
     if (saving) return null // already mid-save — ignore a repeat click/call instead of racing it
     const errs = validate()
     if (Object.keys(errs).length) { setErrors(errs); return null }
@@ -786,44 +894,16 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
       return null
     }
 
-    const payload = {
-      estimate_number: form.estimate_number,
-      client_id: form.client_id || null,
-      issue_date: form.issue_date,
-      expiry_date: form.expiry_date,
-      notes: form.notes || null,
-      vat_enabled: form.vat_enabled,
-      vat_rate: form.vat_enabled ? 15 : 0,
-      subtotal,
-      vat_amount: vatAmount,
-      total,
-      status: overrideStatus || form.status,
-      discount_value: discountsOn ? (Number(form.discount_value) || 0) : 0,
-      discount_type:  discountsOn ? (form.discount_type || 'percent') : null,
-      banking_details_snapshot: bankingSnapshot,
-      show_banking_details: showBankingDetails,
-    }
+    const payload = buildHeader(overrideStatus)
 
-    // Auto-save new catalog items — then refresh the in-memory catalog so
-    // autocomplete suggestions update immediately without a page reload.
-    const catalogNames = new Set(catalog.map(c => c.name.toLowerCase()))
-    let catalogChanged = false
-    for (const li of items) {
-      if ((li.item_name || '').trim() && !catalogNames.has(li.item_name.toLowerCase())) {
-        const { error: itemErr } = await supabase.from('items').insert({
-          name: li.item_name, description: li.description || null,
-          unit_price: li.unit_price, user_id: user.id,
-        })
-        if (!itemErr) catalogChanged = true
-      }
-    }
-    if (catalogChanged) refreshCatalog()
+    await syncCatalog(items)
 
     try {
       const saved = await saveDocument(supabase, 'estimate', {
         id: knownId, userId: user.id, header: payload, items,
       })
       currentEstimateIdRef.current = saved.id
+      lastSavedNumberRef.current = form.estimate_number
       savedSnapshotRef.current = currentSnapshot()
       setSaving(false)
       onSaved({ id: saved.id, ...payload })
@@ -844,6 +924,8 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
     if (sendBlocked) { setErrors({ _global: integrity.message }); return null }
     const errs = validate()
     if (Object.keys(errs).length) { setErrors(errs); return null }
+
+    await syncCatalog(normalizeItems(lineItems))
 
     let id = currentEstimateIdRef.current
     if (!id || currentSnapshot() !== savedSnapshotRef.current) {
@@ -1111,7 +1193,7 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 6 : 14, minWidth: 0, flex: isMobile ? undefined : 1 }}>
             <button
-              onClick={onBack}
+              onClick={goBack}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', gap: 5, fontSize: 14, fontWeight: 600, flexShrink: 0 }}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
@@ -1261,6 +1343,13 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
           </div>
         )}
       </div>
+
+      <AutosaveIndicator
+        status={autosave.status}
+        message={autosave.message}
+        onRetry={autosave.retry}
+        manualHint={manualDirty ? 'Unsaved changes. Press Save to keep them.' : null}
+      />
 
       {/* ── Body ── */}
       <div style={{
@@ -1559,7 +1648,7 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
           )}
 
           <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={onBack}
+            <button onClick={goBack}
               style={{ flex: 1, padding: '11px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#64748b', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>
               Cancel
             </button>
@@ -1983,7 +2072,7 @@ export default function Estimates() {
     }
   }
 
-  function handleBack() { setView('list'); setEditing(null) }
+  function handleBack() { setView('list'); setEditing(null); load() }
 
   async function handleSaved(savedEst) {
     await load()

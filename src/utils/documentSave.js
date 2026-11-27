@@ -30,6 +30,25 @@ export function normalizeItems(lineItems) {
     })
 }
 
+// Everything the user has typed on a line, even before it has a name. Used for drafts:
+// autosave must keep a half-typed line, and the displayed total must match what is stored.
+export function draftItems(lineItems) {
+  return (lineItems || [])
+    .filter(li =>
+      (li.item_name || '').trim() || (li.description || '').trim() || (Number(li.unit_price) || 0) > 0)
+    .map(li => {
+      const quantity = Number(li.quantity) || 1
+      const unit_price = Number(li.unit_price) || 0
+      return {
+        item_name: li.item_name || '',
+        description: li.description || null,
+        quantity,
+        unit_price,
+        line_total: quantity * unit_price,
+      }
+    })
+}
+
 export function findUnnamedPricedLines(lineItems) {
   return (lineItems || []).filter(li =>
     !(li.item_name || '').trim() &&
