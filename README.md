@@ -24,7 +24,7 @@ React 18 · Vite 5 · react-router-dom 6 (HashRouter) · Supabase JS v2 · `@rea
 ## Getting started
 
 ### Prerequisites
-- Node.js 18 or later (see `.nvmrc`) and npm 9+
+- Node.js 22 (see `.nvmrc`; 18+ works for the web build) and npm 9+
 - A Supabase project (the app needs its URL and anon key)
 
 ### Install and run
