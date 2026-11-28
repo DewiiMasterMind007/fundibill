@@ -82,6 +82,7 @@ Newest first, times in SAST. Full details (files, manual steps, what was and was
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.8.42 | 2026-11-28 21:39 | New-signup alert email now goes through the main relay (api.fundibill.online). Needs an Edge Function redeploy. |
 | 1.8.41 | 2026-11-28 21:30 | Invoice "Amount Paid" is now read-only and only changes when a payment is recorded or deleted. |
 | 1.8.40 | 2026-11-28 21:20 | Mobile date fields (recurring send date, invoice and quote dates) are the same size as neighbouring fields and no longer overflow. |
 | 1.8.39 | 2026-11-28 21:09 | Signing in now opens the dashboard immediately (no blank page). Any unknown address redirects to the dashboard. |

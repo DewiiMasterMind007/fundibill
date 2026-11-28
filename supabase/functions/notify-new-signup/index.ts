@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
       ].join('\n')
     }
 
-    const response = await fetch('https://api.fundiai.co.za/send-reminder.php', {
+    const response = await fetch('https://api.fundibill.online/send-reminder.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(emailPayload)

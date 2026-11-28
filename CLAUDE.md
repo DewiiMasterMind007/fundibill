@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.41 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.42 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1084,7 +1084,7 @@ If this trigger is added, `AuthCallback.jsx`'s own upsert becomes a harmless no-
 ### `notify-new-signup`
 - **Location:** `supabase/functions/notify-new-signup/index.ts`
 - **Triggered by:** a Database Webhook on `auth.users` (`INSERT`) — internal team alert, unrelated to `send-welcome-email` (which emails the *new user*) or `send-auto-payment-reminders`/`process-recurring-invoices`. This one emails the FundiBill team whenever someone signs up.
-- **What it does:** reads the new `auth.users` row from the webhook payload (email, id, created_at, and `business_name` off `record` if present — usually not yet set at signup time, shows "Not set yet"), computes the 7-day trial end date, and `POST`s a notification email (with an Authentication → Users deep link) to `NOTIFY_TO_EMAIL` via `https://api.fundiai.co.za/send-reminder.php` — note the **different domain** (`fundiai.co.za`, not `fundibill.online`) from every other function's relay calls in this codebase; not a typo to "fix" if touching this function again, it's a separate relay endpoint.
+- **What it does:** reads the new `auth.users` row from the webhook payload (email, id, created_at, and `business_name` off `record` if present — usually not yet set at signup time, shows "Not set yet"), computes the 7-day trial end date, and `POST`s a notification email (with an Authentication → Users deep link) to `NOTIFY_TO_EMAIL` via `https://api.fundibill.online/send-reminder.php` (since 1.8.42 — it previously used a separate relay copy on `api.fundiai.co.za`, which did not have the 1.8.30 deliverability fixes; now every function and the app share the one relay).
 - **Env vars:** `NOTIFY_SMTP_HOST`, `NOTIFY_SMTP_USER`, `NOTIFY_SMTP_PASSWORD`, `NOTIFY_TO_EMAIL` (port is hardcoded `587` in the function itself, not an env var).
 - **History note:** this function predates its presence in this repo — it existed and was already deployed/working in Supabase before ever being written to `supabase/functions/` here. Pulled into the repo via `supabase functions download notify-new-signup --use-api` (the plain `download` command needs an interactive `supabase login`, which isn't available in this environment; `--use-api` unbundles server-side and works with the same project-scoped auth `db query --linked` already uses) while fixing an em dash in its subject line — if the deployed version and this repo's copy ever look like they've diverged, re-download rather than assume the repo copy is current.
 
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.42 — 2026-11-28 21:39 SAST
+- Requested: point the new-signup alert email at the same relay as everything else (`api.fundibill.online`).
+- Changed: `notify-new-signup` now posts to `https://api.fundibill.online/send-reminder.php` instead of `https://api.fundiai.co.za/send-reminder.php`, so signup alerts go through the fixed relay (Date/To/Message-ID headers, real plain text, checked SMTP replies, send log). Sender mailbox, recipient and the email content are unchanged. CLAUDE.md section 8 corrected.
+- Files: `supabase/functions/notify-new-signup/index.ts`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: **redeploy `notify-new-signup`** (not live until done): `supabase functions deploy notify-new-signup --project-ref hczeuxhvnprhffsnktpf --no-verify-jwt` (use the same JWT setting it was deployed with before; the database webhook on auth.users INSERT calls it). Then sign up a test account and confirm the alert arrives at d@fundiai.co.za.
+- Verified: one-line change re-read; app build passes. | Not verified: a real alert after deploy.
+- Tag: v1.8.42
 
 ### v1.8.41 — 2026-11-28 21:30 SAST
 - Requested: "Amount Paid" on the invoice detail view must not be editable; it should only reflect recorded payments and change only when a payment is recorded (or deleted).
