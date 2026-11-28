@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.35 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.36 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -686,7 +686,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 - Discount: optional % or fixed-R discount on gross total (enabled via Document Settings)
 - Status: draft → sent → partial → paid / overdue. Overdue auto-detected on load if `due_date < today && status !== 'paid'`
 - **Status revert on save:** If status is 'overdue' but due_date is now ≥ today, reverts to 'sent' on save
-- PDF preview and download
+- PDF view/download: desktop button "Download / View" (was "Preview PDF"); on mobile the single bottom button "Download / Share" opens a bottom sheet with Download / View, WhatsApp and Email (the old top-right PDF icon was removed). Same on quotes
 - Send by Email: advances status from draft → sent, sets `sent_from_app = true`
 - Mark as Paid: opens modal with payment method selector and optional payment confirmation email — the original one-shot flow, see "Partial Payments" below for how it coexists with Record Payment
 - Undo mark-as-paid: reverts to previous status
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.36 — 2026-11-28 20:54 SAST
+- Requested: clearer PDF/share buttons — desktop "Preview PDF" renamed "Download/View"; on mobile remove the small PDF icon and make the bottom "Share" button a single "Download / Share" that opens a popup with Download/View, WhatsApp and Email.
+- Changed: invoices and quotes (same layout in both): desktop button now reads "Download / View" (the Share dropdown is unchanged); mobile top-right PDF icon removed (Delete stays); mobile bottom button reads "Download / Share" and opens a bottom sheet with three choices — Download / View, WhatsApp, Email — plus Cancel. In view-only mode (trial ended) the sheet offers Download / View only, as the old PDF icon did. Help text and tutorial wording updated.
+- Files: `src/pages/Invoices.jsx`, `src/pages/Estimates.jsx`, `src/components/HelpButton.jsx`, `src/components/Tutorial.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: production build passes; diff re-read. | Not verified: not clicked through on a phone or desktop (sheet layout, tapping each option).
+- Tag: v1.8.36
 
 ### v1.8.35 — 2026-11-28 20:07 SAST
 - Requested: typing in a line item's Description on mobile gave no autosave notice until the field lost focus; it must autosave and tell the user while typing in any field.

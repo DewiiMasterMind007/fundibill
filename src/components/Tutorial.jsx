@@ -58,9 +58,9 @@ const STEPS = [
   {
     title: 'Send via WhatsApp or Email',
     description:
-      'Open any invoice or quote and click on the Share button. Choose WhatsApp or Email and click send.',
+      'Open any invoice or quote and click on the Share button (on a phone: Download / Share). Choose WhatsApp or Email and click send.',
     mobileDescription:
-      'Open any invoice or quote and click on the Share button. Choose WhatsApp or Email and click send.',
+      'Open any invoice or quote and click on the Share button (on a phone: Download / Share). Choose WhatsApp or Email and click send.',
     path: '/invoices',
     finder: () => null,
   },

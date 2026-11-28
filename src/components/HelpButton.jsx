@@ -33,7 +33,7 @@ const HELP = {
       'Add line items by typing an item name — previously used items will auto-suggest.',
       'Toggle VAT (15%) on or off per invoice using the VAT checkbox.',
       'Mark an invoice as paid once payment is received.',
-      'Download a PDF of any invoice using the Preview PDF button.',
+      'Download or view a PDF of any invoice using the Download / View button (on a phone: Download / Share at the bottom).',
       'Use the Share button to send an invoice to your client via WhatsApp or Email.',
       'Overdue invoices are detected automatically based on the due date.',
       'Use Recurring Invoices to automatically generate invoices on a set schedule.',
@@ -45,7 +45,7 @@ const HELP = {
       'Create a quote for a client before work begins.',
       'Add line items the same way as invoices, with VAT toggle support.',
       'Once a quote is approved, it will automatically convert to an invoice and list the quote under "Approved".',
-      'Download or send quotes to your clients using the Share button (Email or WhatsApp).',
+      'Download, view or send quotes to your clients using Download / View, or the Share button (Email or WhatsApp). On a phone, tap Download / Share.',
     ],
   },
   clients: {

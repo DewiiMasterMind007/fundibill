@@ -1243,7 +1243,7 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
               <button onClick={handleOpenPdf} disabled={sendBlocked}
                 style={{ padding: '9px 14px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#475569', fontWeight: 600, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                Preview PDF
+                Download / View
               </button>
               {!isReadOnly && (
                 <div ref={shareDialogRef} style={{ position: 'relative' }}>
@@ -1294,10 +1294,6 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
           {/* Mobile: compact icon buttons */}
           {isMobile && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexShrink: 0 }}>
-              <button onClick={handleOpenPdf} disabled={sendBlocked} title="Preview PDF"
-                style={{ padding: '7px', borderRadius: 7, border: '1px solid #e2e8f0', background: '#fff', color: '#475569', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-              </button>
               {!isReadOnly && !isNew && (
                 <button onClick={() => setConfirmDelete(true)} title="Delete"
                   style={{ padding: '7px', borderRadius: 7, border: '1px solid #fecaca', background: '#fff', color: '#dc2626', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
@@ -1611,28 +1607,46 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
         }}>
           {errors._global && <p style={{ color: '#ef4444', fontSize: 12, margin: '0 0 6px' }}>{errors._global}</p>}
 
-          {/* Row 1: Share button */}
-          {!isReadOnly && (
-            <div ref={shareDialogRef} style={{ marginBottom: 10 }}>
-              <button onClick={() => setShowShareDialog(s => !s)}
-                style={{ width: '100%', padding: '12px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#475569', fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-                Share
-              </button>
-              {showShareDialog && (
-                <div style={{ marginTop: 6, background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, boxShadow: '0 4px 16px rgba(15,23,42,0.10)', overflow: 'hidden' }}>
-                  <button onClick={handleSendWhatsApp} disabled={sendBlocked} style={{ width: '100%', padding: '13px 16px', border: 'none', borderBottom: '1px solid #f1f5f9', background: 'none', textAlign: 'left', fontSize: 14, fontWeight: 600, color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit' }}>
-                    <img src={whatsappIcon} alt="" width={16} height={16} style={{ display: 'block', borderRadius: 3 }} />
-                    WhatsApp
+          {/* Row 1: Download / Share — opens a sheet with Download / View, WhatsApp and Email */}
+          <div ref={shareDialogRef} style={{ marginBottom: 10 }}>
+            <button onClick={() => setShowShareDialog(true)}
+              style={{ width: '100%', padding: '12px', borderRadius: 8, border: '1px solid #e2e8f0', background: '#fff', color: '#475569', fontWeight: 600, fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit' }}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              Download / Share
+            </button>
+            {showShareDialog && (
+              <div onClick={() => setShowShareDialog(false)}
+                style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.45)', zIndex: 2000, display: 'flex', alignItems: 'flex-end' }}>
+                <div onClick={e => e.stopPropagation()}
+                  style={{ width: '100%', background: '#fff', borderRadius: '16px 16px 0 0', padding: '14px 16px calc(16px + env(safe-area-inset-bottom))', boxShadow: '0 -8px 30px rgba(15,23,42,0.2)' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#64748b', textAlign: 'center', marginBottom: 10 }}>Download / Share</div>
+                  <button onClick={() => { setShowShareDialog(false); handleOpenPdf() }} disabled={sendBlocked}
+                    style={{ width: '100%', padding: '15px 16px', border: 'none', borderBottom: '1px solid #f1f5f9', background: 'none', textAlign: 'left', fontSize: 16, fontWeight: 600, color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'inherit' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    Download / View
                   </button>
-                  <button onClick={handleOpenEmail} disabled={sendBlocked} style={{ width: '100%', padding: '13px 16px', border: 'none', background: 'none', textAlign: 'left', fontSize: 14, fontWeight: 600, color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, fontFamily: 'inherit' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                    Email
+                  {!isReadOnly && (
+                    <>
+                      <button onClick={handleSendWhatsApp} disabled={sendBlocked}
+                        style={{ width: '100%', padding: '15px 16px', border: 'none', borderBottom: '1px solid #f1f5f9', background: 'none', textAlign: 'left', fontSize: 16, fontWeight: 600, color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'inherit' }}>
+                        <img src={whatsappIcon} alt="" width={18} height={18} style={{ display: 'block', borderRadius: 3 }} />
+                        WhatsApp
+                      </button>
+                      <button onClick={handleOpenEmail} disabled={sendBlocked}
+                        style={{ width: '100%', padding: '15px 16px', border: 'none', background: 'none', textAlign: 'left', fontSize: 16, fontWeight: 600, color: '#374151', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 12, fontFamily: 'inherit' }}>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                        Email
+                      </button>
+                    </>
+                  )}
+                  <button onClick={() => setShowShareDialog(false)}
+                    style={{ width: '100%', marginTop: 10, padding: '13px', borderRadius: 10, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', fontWeight: 600, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    Cancel
                   </button>
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {/* Approve Quote — full-width button above the main row */}
           {!isReadOnly && !isNew && form.status !== 'converted' && (
