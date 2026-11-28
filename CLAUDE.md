@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.39 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.40 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.40 — 2026-11-28 21:20 SAST
+- Requested: on mobile the Recurring Invoice "First Send Date" box was bigger than the Recurrence Interval box and overflowed the card; it must be the same size and the chosen date must fit inside it.
+- Changed: on mobile only, date inputs are pinned to normal field size (`DATE_FIX` in `Invoices.jsx`/`Estimates.jsx`: native appearance off, `min-width: 0`, left-aligned, no overflow). Applied to the recurring invoice send date and, since they had the same clipping, the invoice Issue/Due dates and the quote Issue/Expiry dates. Desktop unchanged.
+- Files: `src/pages/Invoices.jsx`, `src/pages/Estimates.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes. | Not verified: not checked on a real iPhone/Android (native date inputs differ between browsers).
+- Tag: v1.8.40
 
 ### v1.8.39 — 2026-11-28 21:09 SAST
 - Requested: after signing in the app landed on a blank page until Dashboard was clicked; it must show the live dashboard straight away.

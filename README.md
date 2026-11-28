@@ -82,6 +82,7 @@ Newest first, times in SAST. Full details (files, manual steps, what was and was
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.8.40 | 2026-11-28 21:20 | Mobile date fields (recurring send date, invoice and quote dates) are the same size as neighbouring fields and no longer overflow. |
 | 1.8.39 | 2026-11-28 21:09 | Signing in now opens the dashboard immediately (no blank page). Any unknown address redirects to the dashboard. |
 | 1.8.38 | 2026-11-28 21:03 | Mobile Recurring Invoices list scrolls fully; last item no longer hidden behind the bottom nav. |
 | 1.8.37 | 2026-11-28 20:58 | Mobile More menu gets Recurring Invoices (above Items). Quotes already had the Download / View + Download / Share changes from 1.8.36. |

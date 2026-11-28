@@ -22,6 +22,9 @@ import IntegrityBanner from '../components/IntegrityBanner'
 import LineMoveButtons from '../components/LineMoveButtons'
 import LineOrderNotice from '../components/LineOrderNotice'
 
+// iOS/Android render date inputs at their own intrinsic size, ignoring width/height; this pins them to the
+// size of the neighbouring fields and left-aligns/clips the formatted date. Mobile only (desktop is fine).
+const DATE_FIX = { WebkitAppearance: 'none', appearance: 'none', display: 'block', minWidth: 0, maxWidth: '100%', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontFamily: 'inherit', lineHeight: '20px' }
 const READONLY_MSG = 'Your trial has ended. Upgrade to continue.'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1382,12 +1385,12 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
               <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: isMobile ? 10 : 20, minWidth: 0, overflow: 'hidden' }}>
                 <div style={{ minWidth: 0, overflow: 'hidden' }}>
                   <label style={{ fontSize: 12, fontWeight: 600, color: '#64748b', display: 'block', marginBottom: 6 }}>Issue Date *</label>
-                  <input type="date" value={form.issue_date} onChange={e => setField('issue_date', e.target.value)} style={{ ...inputStyle(!!errors.issue_date), width: '100%', minWidth: 0 }} />
+                  <input type="date" value={form.issue_date} onChange={e => setField('issue_date', e.target.value)} style={{ ...inputStyle(!!errors.issue_date), width: '100%', minWidth: 0, ...(isMobile ? DATE_FIX : {}) }} />
                   {errors.issue_date && <p style={{ color: '#ef4444', fontSize: 12, marginTop: 4 }}>{errors.issue_date}</p>}
                 </div>
                 <div style={{ minWidth: 0, overflow: 'hidden' }}>
                   <label style={{ fontSize: 12, fontWeight: 600, color: '#64748b', display: 'block', marginBottom: 6 }}>Expiry Date *</label>
-                  <input type="date" value={form.expiry_date} onChange={e => setField('expiry_date', e.target.value)} style={{ ...inputStyle(!!errors.expiry_date), width: '100%', minWidth: 0 }} />
+                  <input type="date" value={form.expiry_date} onChange={e => setField('expiry_date', e.target.value)} style={{ ...inputStyle(!!errors.expiry_date), width: '100%', minWidth: 0, ...(isMobile ? DATE_FIX : {}) }} />
                   {errors.expiry_date && <p style={{ color: '#ef4444', fontSize: 12, marginTop: 4 }}>{errors.expiry_date}</p>}
                 </div>
               </div>
