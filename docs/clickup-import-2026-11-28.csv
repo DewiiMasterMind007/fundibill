@@ -1,0 +1,128 @@
+Task ID,Task Name,Subtask IDs,Time Estimate,Description
+P0,PHASE 0 - Pending operational checks,P0-T1|P0-T2|P0-T3|P0-T4|P0-T5,,Phase total: 4.25 h
+P0-T1,Redeploy three Edge Functions,P0-T1-S1|P0-T1-S2|P0-T1-S3|P0-T1-S4,,Task total: 0.5 h
+P0-T1-S1,Deploy send-welcome-email with JWT verification,,9m,Estimate: 0.15 h
+P0-T1-S2,Deploy process-recurring-invoices with --no-verify-jwt,,9m,Estimate: 0.15 h
+P0-T1-S3,Deploy send-auto-payment-reminders with --no-verify-jwt,,9m,Estimate: 0.15 h
+P0-T1-S4,Check function logs show no errors after deploy,,3m,Estimate: 0.05 h
+P0-T2,Test Gmail sending path end to end,P0-T2-S1|P0-T2-S2|P0-T2-S3|P0-T2-S4,,Task total: 1.0 h
+P0-T2-S1,Connect Gmail in Settings (account must be on the Google test-user whitelist),,15m,Estimate: 0.25 h
+P0-T2-S2,"Send an invoice to a Gmail address and read Show original (DKIM/SPF pass, plain-text part has no HTML)",,15m,Estimate: 0.25 h
+P0-T2-S3,Send an invoice to a non-Gmail address and read the headers,,15m,Estimate: 0.25 h
+P0-T2-S4,Confirm the PDF opens with all lines in both emails,,15m,Estimate: 0.25 h
+P0-T3,Test SMTP relay edge cases live,P0-T3-S1|P0-T3-S2|P0-T3-S3,,Task total: 0.75 h
+P0-T3-S1,Send with a Cc recipient and confirm the Cc header and delivery,,15m,Estimate: 0.25 h
+P0-T3-S2,Send with an accented sender name and subject,,15m,Estimate: 0.25 h
+P0-T3-S3,Confirm https://api.fundibill.online/send.log returns 403 and .htaccess exists,,15m,Estimate: 0.25 h
+P0-T4,Check damaged documents and decide on line-order freeze,P0-T4-S1|P0-T4-S2|P0-T4-S3,,Task total: 1.5 h
+P0-T4-S1,Run supabase/diagnostics/find_damaged_documents.sql and list the hits,,15m,Estimate: 0.25 h
+P0-T4-S2,Repair each damaged document by hand,,45m,Estimate: 0.75 h
+P0-T4-S3,"Review counts, run freeze_line_order_estimates.sql and freeze_line_order_invoices.sql, spot-check 3 documents",,30m,Estimate: 0.5 h
+P0-T5,"Decide PDF margin (34pt now, 44pt was the original)",P0-T5-S1|P0-T5-S2,,Task total: 0.5 h
+P0-T5-S1,Decide and record the decision,,6m,Estimate: 0.1 h
+P0-T5-S2,"If 44pt: change the constant, re-render test PDFs, retest",,24m,Estimate: 0.4 h
+P1,"PHASE 1 - Security, fix first",P1-T1|P1-T2|P1-T3|P1-T4|P1-T5|P1-T6,,Phase total: 23.0 h
+P1-T1,S2: Protect the paywall columns on profiles,P1-T1-S1|P1-T1-S2|P1-T1-S3|P1-T1-S4|P1-T1-S5,,Task total: 3.5 h
+P1-T1-S1,Run the four verify queries in docs/audit-2026-11-28.md section 7 and read the results,,30m,Estimate: 0.5 h
+P1-T1-S2,"Write a BEFORE UPDATE trigger that rejects user changes to subscription_*, is_licensed and payfast_token (service role allowed)",,1h,Estimate: 1.0 h
+P1-T1-S3,Test as a normal user (update is rejected) and through the PayFast webhook and Edge Functions (update works),,1h,Estimate: 1.0 h
+P1-T1-S4,"Check every legitimate app write to profiles still works (trial_start, tutorial flags, etc.)",,30m,Estimate: 0.5 h
+P1-T1-S5,Save as a migration file and document in CLAUDE.md,,30m,Estimate: 0.5 h
+P1-T2,Bring the PayFast PHP scripts into the repo and review the payment flow,P1-T2-S1|P1-T2-S2|P1-T2-S3|P1-T2-S4,,Task total: 4.0 h
+P1-T2-S1,Copy payfast-webhook.php and fundibill-buy.php into the repo with secrets removed,,30m,Estimate: 0.5 h
+P1-T2-S2,"Review webhook: signature, source IP check, amount matches plan, duplicate ITN handling, user lookup",,1h 30m,Estimate: 1.5 h
+P1-T2-S3,Fix issues found and test with the PayFast sandbox ITN simulator,,1h 30m,Estimate: 1.5 h
+P1-T2-S4,Document the flow in CLAUDE.md,,30m,Estimate: 0.5 h
+P1-T3,S1 + S5: Authenticate send-gmail and generate-invoice-pdf,P1-T3-S1|P1-T3-S2|P1-T3-S3|P1-T3-S4|P1-T3-S5,,Task total: 5.0 h
+P1-T3-S1,Add bearer-token verification to both endpoints (user id must match; allow the service-role key),,1h 30m,Estimate: 1.5 h
+P1-T3-S2,Send the Authorization header from src/utils/sendEmail.js and any other fetch callers,,45m,Estimate: 0.75 h
+P1-T3-S3,Make the two cron Edge Functions send the service-role key to both endpoints,,45m,Estimate: 0.75 h
+P1-T3-S4,Offline tests for the 401 and 403 cases,,45m,Estimate: 0.75 h
+P1-T3-S5,"Deploy to a preview, test manual send and PDF, then redeploy the cron functions and test auto-send",,1h 15m,Estimate: 1.25 h
+P1-T4,S3: Lock down send-reminder.php,P1-T4-S1|P1-T4-S2|P1-T4-S3|P1-T4-S4|P1-T4-S5|P1-T4-S6,,Task total: 5.5 h
+P1-T4-S1,Require a Supabase JWT or shared-secret header (secret stored outside the web root),,1h 30m,Estimate: 1.5 h
+P1-T4-S2,Restrict CORS to https://app.fundibill.online,,30m,Estimate: 0.5 h
+P1-T4-S3,Turn on TLS certificate verification with an opt-out list for hosts that need it,,1h,Estimate: 1.0 h
+P1-T4-S4,Add per-IP and per-sender rate limiting,,1h 15m,Estimate: 1.25 h
+P1-T4-S5,Update callers (app and the Edge Functions) to send the credential and set the secrets,,1h,Estimate: 1.0 h
+P1-T4-S6,"Update test-build-message.php, back up the live file, upload to cPanel, live test",,15m,Estimate: 0.25 h
+P1-T5,S4: Sign the Gmail OAuth state,P1-T5-S1|P1-T5-S2|P1-T5-S3|P1-T5-S4,,Task total: 3.0 h
+P1-T5-S1,"Add an authenticated endpoint that returns an HMAC-signed state (user id, nonce, 10-minute expiry)",,1h,Estimate: 1.0 h
+P1-T5-S2,Verify signature and expiry in gmail-callback and reject otherwise,,45m,Estimate: 0.75 h
+P1-T5-S3,Update the Settings Connect Gmail button to call the endpoint first,,30m,Estimate: 0.5 h
+P1-T5-S4,"Test connect, disconnect, expired state and tampered state",,45m,Estimate: 0.75 h
+P1-T6,S6: Authenticate cron and webhook functions,P1-T6-S1|P1-T6-S2|P1-T6-S3,,Task total: 2.0 h
+P1-T6-S1,Redeploy the three cron functions with JWT verification and confirm pg_cron still triggers them,,45m,Estimate: 0.75 h
+P1-T6-S2,Add a shared-secret header check to notify-new-signup and update the database webhook,,45m,Estimate: 0.75 h
+P1-T6-S3,Apply the same hardening to the api.fundiai.co.za relay copy if it is still used,,30m,Estimate: 0.5 h
+P2,PHASE 2 - Important,P2-T1|P2-T2|P2-T3|P2-T4,,Phase total: 27.25 h
+P2-T1,S7: Stop loading secrets into the browser,P2-T1-S1|P2-T1-S2|P2-T1-S3|P2-T1-S4|P2-T1-S5,,Task total: 10.0 h
+P2-T1-S1,Replace profiles select('*') with explicit column lists in AppDataContext and AuthContext,,1h 30m,Estimate: 1.5 h
+P2-T1-S2,Find every place in src that reads smtp_password or Gmail tokens,,1h 30m,Estimate: 1.5 h
+P2-T1-S3,Build a server-side SMTP send endpoint that reads the credentials itself,,3h 30m,Estimate: 3.5 h
+P2-T1-S4,Encrypt smtp_password at rest and migrate existing values,,2h,Estimate: 2.0 h
+P2-T1-S5,Make the password field write-only in Settings and test all send flows,,1h 30m,Estimate: 1.5 h
+P2-T2,S8: Real Content-Security-Policy and security headers,P2-T2-S1|P2-T2-S2|P2-T2-S3|P2-T2-S4,,Task total: 4.0 h
+P2-T2-S1,"List every external origin the app uses (Supabase, Google, fonts, PayFast, images)",,1h,Estimate: 1.0 h
+P2-T2-S2,"Write the CSP plus X-Content-Type-Options, Referrer-Policy, frame-ancestors and HSTS in vercel.json",,45m,Estimate: 0.75 h
+P2-T2-S3,Run on a preview in report-only mode and fix violations,,1h 45m,Estimate: 1.75 h
+P2-T2-S4,"Switch to enforcing and retest login, PDF, Gmail connect and PayFast",,30m,Estimate: 0.5 h
+P2-T3,S9: Upgrade and harden the desktop app,P2-T3-S1|P2-T3-S2|P2-T3-S3|P2-T3-S4|P2-T3-S5|P2-T3-S6|P2-T3-S7,,Task total: 10.25 h
+P2-T3-S1,Upgrade nodemailer to the fixed major and fix breaking changes in electron/main.js,,1h 30m,Estimate: 1.5 h
+P2-T3-S2,Upgrade Electron and electron-builder to supported versions and fix breaking changes,,3h,Estimate: 3.0 h
+P2-T3-S3,Enable sandbox and add window-open and navigation guards,,1h 30m,Estimate: 1.5 h
+P2-T3-S4,Restrict or remove pdf:getLogoBase64,,45m,Estimate: 0.75 h
+P2-T3-S5,Remove rejectUnauthorized false from the SMTP transport,,45m,Estimate: 0.75 h
+P2-T3-S6,Generate a real plain-text part in the Electron email path,,45m,Estimate: 0.75 h
+P2-T3-S7,"Build the installer and test on Windows (install, update, send, save PDF), then release",,2h,Estimate: 2.0 h
+P2-T4,Backups and monitoring,P2-T4-S1|P2-T4-S2|P2-T4-S3,,Task total: 3.0 h
+P2-T4-S1,"Confirm Supabase backup and point-in-time recovery for the plan, test a restore into a scratch project",,1h,Estimate: 1.0 h
+P2-T4-S2,Add error tracking to the web app,,1h 15m,Estimate: 1.25 h
+P2-T4-S3,Add an uptime monitor for the app and /api,,45m,Estimate: 0.75 h
+P3,PHASE 3 - Housekeeping,P3-T1|P3-T2|P3-T3|P3-T4|P3-T5|P3-T6|P3-T7|P3-T8|P3-T9,,Phase total: 42.5 h
+P3-T1,S10: HTML-escape user text in the Edge Function email builders,P3-T1-S1|P3-T1-S2|P3-T1-S3|P3-T1-S4,,Task total: 2.0 h
+P3-T1-S1,Add an escapeHtml helper to each function,,30m,Estimate: 0.5 h
+P3-T1-S2,"Apply it to business names, client names and messages in all templates",,45m,Estimate: 0.75 h
+P3-T1-S3,Test by sending to yourself,,15m,Estimate: 0.25 h
+P3-T1-S4,Deploy the four functions,,30m,Estimate: 0.5 h
+P3-T2,Add a baseline schema file,P3-T2-S1|P3-T2-S2|P3-T2-S3,,Task total: 1.5 h
+P3-T2-S1,"Take a schema-only dump of the public tables, policies and triggers",,30m,Estimate: 0.5 h
+P3-T2-S2,Clean it and save as supabase/schema/baseline.sql,,30m,Estimate: 0.5 h
+P3-T2-S3,Add migrations for live columns that have none (previous_status and others),,30m,Estimate: 0.5 h
+P3-T3,Remove dead code and the unused column,P3-T3-S1|P3-T3-S2|P3-T3-S3|P3-T3-S4|P3-T3-S5,,Task total: 2.0 h
+P3-T3-S1,"Delete LicenseModal.jsx, electron/license.js and key-generator.html after owner confirms",,30m,Estimate: 0.5 h
+P3-T3-S2,Delete electron/database.js,,15m,Estimate: 0.25 h
+P3-T3-S3,Drop profiles.cc_self_on_send with a migration and remove the old migration file,,30m,Estimate: 0.5 h
+P3-T3-S4,Remove src/utils/pdf.js and the jspdf packages only if the owner agrees,,30m,Estimate: 0.5 h
+P3-T3-S5,Update CLAUDE.md and rebuild,,15m,Estimate: 0.25 h
+P3-T4,Fix build config and small items,P3-T4-S1|P3-T4-S2|P3-T4-S3|P3-T4-S4,,Task total: 1.0 h
+P3-T4-S1,Remove the sql.js entries from electron-builder.yml,,15m,Estimate: 0.25 h
+P3-T4-S2,Fix the PWA includeAssets entry for the missing icon.png,,15m,Estimate: 0.25 h
+P3-T4-S3,Remove the 7 console.log calls,,15m,Estimate: 0.25 h
+P3-T4-S4,Update the safe minor dependencies and rebuild,,15m,Estimate: 0.25 h
+P3-T5,Reduce bundle size,P3-T5-S1|P3-T5-S2|P3-T5-S3|P3-T5-S4,,Task total: 4.0 h
+P3-T5-S1,Compress whatsapp icon.png,,15m,Estimate: 0.25 h
+P3-T5-S2,Add route-level lazy loading for pages,,2h,Estimate: 2.0 h
+P3-T5-S3,Add manualChunks for recharts and react-pdf,,1h,Estimate: 1.0 h
+P3-T5-S4,Measure and verify no regressions,,45m,Estimate: 0.75 h
+P3-T6,Add tests and CI,P3-T6-S1|P3-T6-S2|P3-T6-S3|P3-T6-S4|P3-T6-S5|P3-T6-S6|P3-T6-S7,,Task total: 8.0 h
+P3-T6-S1,Set up Vitest,,45m,Estimate: 0.75 h
+P3-T6-S2,"Test documentSave.js: totals, integrity, draftItems",,1h 30m,Estimate: 1.5 h
+P3-T6-S3,Test payments.js recalculation,,1h 30m,Estimate: 1.5 h
+P3-T6-S4,"PDF layout smoke tests (render samples, check text positions)",,1h 30m,Estimate: 1.5 h
+P3-T6-S5,Move the Gmail message builder checks into the repo next to the relay test,,1h,Estimate: 1.0 h
+P3-T6-S6,"GitHub Action: build, tests, php -l and test-build-message.php",,1h 15m,Estimate: 1.25 h
+P3-T6-S7,Document how to run everything in README and CLAUDE.md,,30m,Estimate: 0.5 h
+P3-T7,Per-user rate limits for sending and PDF generation,P3-T7-S1|P3-T7-S2|P3-T7-S3,,Task total: 3.0 h
+P3-T7-S1,Build a shared limiter helper,,1h,Estimate: 1.0 h
+P3-T7-S2,"Apply it to send-gmail, generate-invoice-pdf and the relay",,1h,Estimate: 1.0 h
+P3-T7-S3,Test limits and deploy,,1h,Estimate: 1.0 h
+P3-T8,Split the large files,P3-T8-S1|P3-T8-S2|P3-T8-S3|P3-T8-S4,,Task total: 16.0 h
+P3-T8-S1,Extract the duplicated mark-as-paid and payment-email logic into shared hooks,,4h,Estimate: 4.0 h
+P3-T8-S2,Split Invoices.jsx into smaller components and files,,5h,Estimate: 5.0 h
+P3-T8-S3,Split Settings.jsx,,4h,Estimate: 4.0 h
+P3-T8-S4,Split Estimates.jsx,,3h,Estimate: 3.0 h
+P3-T9,Privacy and compliance (POPIA),P3-T9-S1|P3-T9-S2|P3-T9-S3,,Task total: 5.0 h
+P3-T9-S1,Review or write the privacy policy and terms and link them in the app,,1h 30m,Estimate: 1.5 h
+P3-T9-S2,Add an export-my-data option,,2h,Estimate: 2.0 h
+P3-T9-S3,Add a delete-my-account-and-data flow,,1h 30m,Estimate: 1.5 h

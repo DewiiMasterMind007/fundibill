@@ -18,7 +18,7 @@ Phase 0 closes work already finished but not yet live or verified. Phase 1 is ev
 
 ## Tasks (paste block for ClickUp)
 
-Indentation: unindented = phase, one dash = task, two-space dash = subtask. Hours in brackets are the estimate.
+Indentation: unindented = phase, one dash = task, two-space dash = subtask. Hours in brackets are the estimate. **Note:** ClickUp does not read indentation when text is pasted (each line becomes a flat task and the dashes stay in the name). To create the hierarchy with estimates, import `docs/clickup-import-2026-11-28.csv` with ClickUp's Spreadsheets importer instead (Task ID / Task Name / Subtask IDs / Time Estimate / Description columns; Subtask IDs separated by `|`).
 
 ```
 PHASE 0 - Pending operational checks (4.25 h)
