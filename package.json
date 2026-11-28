@@ -1,6 +1,6 @@
 {
   "name": "fundibill",
-  "version": "1.8.33",
+  "version": "1.8.34",
   "description": "FundiBill - SA Built Invoicing Software",
   "main": "electron/main.js",
   "author": "FundiAI <info@fundiai.co.za>",
