@@ -1083,6 +1083,8 @@ function InvoiceForm({ invoice, clients, catalog, settings, onBack, onSaved, onD
     if (overrideStatus && overrideStatus !== form.status) {
       payload.previous_status = form.status
     }
+    // amount_paid belongs to the payments ledger (src/utils/payments.js); a save never rewrites it for an existing invoice.
+    if (currentInvoiceIdRef.current || invoice?.id) delete payload.amount_paid
     return payload
   }
 
@@ -1990,13 +1992,7 @@ function InvoiceForm({ invoice, clients, catalog, settings, onBack, onSaved, onD
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                   <label style={{ fontSize: 13, color: '#64748b', fontWeight: 600 }}>Amount Paid</label>
-                  <input
-                    type="number" min="0" step="0.01"
-                    value={form.amount_paid}
-                    onChange={e => setField('amount_paid', e.target.value)}
-                    disabled={isPaid}
-                    style={{ width: 110, padding: '5px 8px', borderRadius: 7, fontSize: 13, border: '1px solid #e2e8f0', background: isPaid ? '#f8fafc' : '#fff', color: '#0f172a', outline: 'none', textAlign: 'right', opacity: isPaid ? 0.7 : 1 }}
-                  />
+                  <span title="Changes only when you record or delete a payment" style={{ fontSize: 14, fontWeight: 600, color: '#0f172a' }}>{fmt(Number(form.amount_paid) || 0)}</span>
                 </div>
                 {Number(form.amount_paid) > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 6, borderTop: '1px solid #e2e8f0', fontSize: 14, fontWeight: 700, color: balanceDue === 0 ? '#15803d' : '#0f172a' }}>

@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.40 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.41 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.41 — 2026-11-28 21:30 SAST
+- Requested: "Amount Paid" on the invoice detail view must not be editable; it should only reflect recorded payments and change only when a payment is recorded (or deleted).
+- Changed: the Amount Paid box under Total is now plain read-only text (desktop and mobile). The invoice header save (`buildHeader`) no longer writes `amount_paid` for an existing invoice, so no save or autosave can overwrite the payments total; it is still set to 0 only when a brand-new invoice is first created. Balance Due and the Payment History totals are therefore always consistent with the payments list. An invoice whose `amount_paid` was typed by hand earlier is not repaired automatically (see Manual steps).
+- Files: `src/pages/Invoices.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none for the code. If an invoice already has a hand-typed Amount Paid that doesn't match its payment history (e.g. INV-0125 shows 52 503 vs payments of 30 000 + 22 500 = 52 500), open it, delete and re-record a payment (or tell me and I'll give you a one-off SQL to resync `amount_paid` from the payments rows).
+- Verified: build passes. | Not verified: not tried in a browser.
+- Tag: v1.8.41
 
 ### v1.8.40 — 2026-11-28 21:20 SAST
 - Requested: on mobile the Recurring Invoice "First Send Date" box was bigger than the Recurrence Interval box and overflowed the card; it must be the same size and the chosen date must fit inside it.
