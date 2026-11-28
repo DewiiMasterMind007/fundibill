@@ -2924,7 +2924,7 @@ function RecurringList({ recurring, clients, onNew, onEdit, onPauseResume, onDel
 
       {isMobile ? (
         /* ── Mobile: card list ── */
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: 'calc(88px + env(safe-area-inset-bottom))' }}>
           {recurring.length === 0 ? emptyState : recurring.map(rec => {
             const client   = clientMap[rec.client_id]
             const isActive = rec.is_active !== false

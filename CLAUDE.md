@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.37 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.38 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.38 — 2026-11-28 21:03 SAST
+- Requested: the mobile Recurring Invoices list cuts off behind the bottom navigation and can't be scrolled to the end.
+- Changed: the mobile card list in `RecurringList` now has bottom padding that clears the fixed bottom nav (plus the phone's safe area), the same way the Invoices list does, and an explicit `minHeight: 0` so it always scrolls inside its own area. The last recurring invoice can now be scrolled fully into view.
+- Files: `src/pages/Invoices.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes; the fix mirrors the working mobile Invoices list. | Not verified: not tested on a phone with several recurring invoices.
+- Tag: v1.8.38
 
 ### v1.8.37 — 2026-11-28 20:58 SAST
 - Requested: Download / View and Download / Share on the quotes page too; a mobile way to reach Recurring Invoices (desktop sidebar has it) — in the More menu above Items.
