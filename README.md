@@ -67,10 +67,26 @@ Run the SQL files in `supabase/migrations/` in the Supabase SQL Editor (each fil
 
 ## Releasing
 
-1. Branch from `main`, make the change, push the branch — Vercel builds a preview URL to test on.
-2. Fast-forward merge to `main` and bump the version in `package.json` (the footer of the app shows it). Pushing `main` deploys the web app to production.
-3. Things that do **not** deploy from a git push: Supabase Edge Functions (`supabase functions deploy <name>`), SQL migrations (run by hand), and the PHP files on cPanel (upload by hand). `CLAUDE.md` Known Issues #12, #13, #16 and #17 list the exact steps.
-4. Desktop releases: set `GH_TOKEN`, run `npm run build:win` / the release script. The Windows app auto-updates from GitHub Releases.
+Normal rounds go straight to `main` (the owner tests on the live app):
+
+1. Make the change and verify it locally (`npx vite build`, plus any offline tests that fit).
+2. Bump the version in `package.json` and `package-lock.json` (the footer of the app shows it).
+3. Commit with the title `X.Y.Z - <exact fixes>` (Vercel and GitHub show this as the deploy note) and the details in the body; push `main` and tag `vX.Y.Z`. Vercel deploys in about 1–2 minutes.
+4. Add the round to the release log in `CLAUDE.md` (section 13) and the table below — in the same commit.
+5. Things that do **not** deploy from a git push: Supabase Edge Functions (`supabase functions deploy <name>`), SQL migrations (run by hand), and the PHP files on cPanel (upload by hand). `CLAUDE.md` Known Issues #12, #13, #16 and #17 list the exact steps.
+6. Desktop releases: set `GH_TOKEN`, run `npm run build:win` / the release script. The Windows app auto-updates from GitHub Releases.
+
+### Release notes
+
+Newest first, times in SAST. Full details (files, manual steps, what was and wasn't verified) are in `CLAUDE.md` section 13.
+
+| Version | Date | What changed |
+|---|---|---|
+| 1.8.32 | 2026-11-28 18:55 | Documentation round: full audit, README rewrite, up-to-date CLAUDE.md, action list, working agreement and release log. No app behaviour changed. |
+| 1.8.31 | 2026-11-28 18:01 | Gmail-sent and auto-sent emails get a real plain-text part; recurring/reminder emails stop sending placeholder text; calmer welcome email subject. |
+| 1.8.30 | 2026-11-28 17:38 | SMTP relay fixed: always sends Date/To/Message-ID (DKIM was failing), quoted-printable bodies, generated plain text, checked SMTP replies, send log. |
+| 1.8.29 | 2026-11-27 22:05 | Line items no longer lost on save (atomic saves + send gate + integrity banner), PDF footer overlap fixed, line order kept with move arrows, drafts autosave. |
+| 1.8.28 | 2026-09-23 20:25 | Show/hide banking details on recurring invoice templates. |
 
 ---
 

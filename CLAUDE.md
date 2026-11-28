@@ -1,6 +1,38 @@
 # FundiBill — Project Briefing for Claude Code
 
-**Current version:** 1.8.31 (read from `package.json`; bump it on every production merge — the footer in the app shows it)  
+---
+
+## 0. HOW TO WORK WITH ME — READ THIS FIRST (overrides default habits)
+
+**The owner tests on the LIVE app (https://app.fundibill.online), never on a preview.** The goal of every request is: refresh the app on any device, look at the version number in the footer, and be able to confirm that exactly this round of fixes is in. Everything below serves that.
+
+### A. When I give a direct instruction (fix / change / add)
+1. **Do it, then verify locally before anything is pushed.** `npx vite build` must pass. Run whatever offline checks fit the change: `php -l send-reminder.php` + `php test-build-message.php` for the relay; the Gmail builder check for `api/send-gmail.js`; render sample PDFs for layout changes; re-read the diff. You cannot click through the live app, so say plainly what you did and did not verify.
+2. **Bump the version** in `package.json` and `package-lock.json` (the two `"version"` lines at the top): patch for fixes, minor for new features. One request-round = one version. Several fixes in one message are one round; a later message is a new round.
+3. **Commit with a title that is the deploy note.** Vercel and GitHub show the commit title, so use `X.Y.Z - <the exact fixes in a few words>` (example: `1.8.33 - Fix invoice PDF terms overlap, autosave on sent invoices`). Put the full bullet list of exact changes, files touched, the SAST timestamp and any manual steps in the commit body. End with the `Co-Authored-By` trailer the harness gives you.
+4. **Push straight to `main`** (and tag it `vX.Y.Z`, push the tag). No feature branch or preview unless I ask for one. Exceptions — stop and ask first: the build or checks fail (never push a broken build); the code depends on SQL that has not been run yet (give me the SQL, wait for my confirmation, then push); the change is security-sensitive or could delete/overwrite data.
+5. **Document the round in the same commit** (so docs can never drift from code): add an entry to the **Release log (section 13)** in this file and a one-line row to the table in `README.md`. Also correct any other part of this file that the change made untrue (schema, features, known issues). Timestamps are SAST (UTC+2), taken from `date`, format `YYYY-MM-DD HH:MM SAST`.
+6. **Finish with a short report in this shape**, plain language, no jargon walls:
+   - **Round X.Y.Z — timestamp**
+   - **What was fixed:** the exact fixes, one bullet each, in terms of what I will see in the app
+   - **How to check on live:** refresh, confirm the footer says X.Y.Z (Vercel takes ~1–2 min after the push), then the specific thing to try
+   - **Still manual (NOT live until done):** exact commands/steps for anything git cannot deploy — Supabase Edge Functions (`supabase functions deploy …`), SQL (SQL Editor), cPanel PHP uploads. If there are none, say "none".
+   - **Not verified / risks:** anything you could not test
+
+### B. When I ask a question or "how do I…" (no direct instruction)
+Do **not** change code, bump versions or push. Look in this codebase first, then research how others solve it (documentation, known issues, existing fixes), and answer with: what already exists, your recommended option and why, any alternatives, and an hour estimate. Then wait for my go-ahead. If I ask for the thing afterwards, it becomes a round under section A.
+
+### C. Always
+- Be honest: if a test fails or a step was skipped, say so. Never say something is live until it is pushed (and any manual deploy is done).
+- Things that do **not** deploy from a git push: Edge Functions, SQL migrations, cPanel PHP files (`send-reminder.php`), the Windows installer. Never imply otherwise.
+- Never commit secrets, `.env*`, `.DS_Store`, or logs. Never edit this section 0 unless I ask.
+- Product rules: the app is **FundiBill** (never "Invoicy"); user-facing text says "Quote", not "Estimate".
+
+---
+
+## Project at a glance
+
+**Current version:** 1.8.32 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -44,10 +76,10 @@ Both targets share the same React/Vite codebase. The `ELECTRON=true` env variabl
 | Versioning | `__APP_VERSION__` injected at build time from `package.json` via `vite.config.js` `define` |
 | Version control | GitHub — `DewiiMasterMind007/fundibill` |
 
-**Branching:**
-- `main` — production, deployed to `app.fundibill.online` via Vercel on every push. Never commit untested work straight to it.
-- Work happens on a short-lived feature branch cut from `main` (e.g. `fix-line-items`, `fix-smtp-relay-headers`, `fix-auto-email-deliverability`, `audit-and-docs`): push it, test on the Vercel preview URL, then fast-forward merge to `main` and bump the version. The old numbered `v2`–`v4` branches are closed.
-- Edge Functions and the cPanel PHP files do NOT deploy from a git push — see Known Issues #12, #13, #16, #17 for the manual steps.
+**Branching and releasing (see section 0 for the full working agreement):**
+- `main` — production, deployed to `app.fundibill.online` via Vercel on every push, and the branch the owner tests on. Normal rounds are committed straight to `main` after local verification, with a version bump, a commit title that lists the fixes, and a release-log entry (section 13).
+- A branch + preview is used only when the owner asks for one, or for risky changes the owner has agreed to review first.
+- Edge Functions, SQL and the cPanel PHP files do NOT deploy from a git push — see Known Issues #12, #13, #16, #17 for the manual steps.
 
 ---
 
@@ -613,6 +645,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 ├── README.md                   — Developer/setup guide
 ├── docs/audit-2026-11-28.md    — Full project audit + change log for that pass
 ├── docs/action-list-2026-11-28.md — Prioritised fix list from the audit with hour estimates (ClickUp-ready)
+├── docs/new-session-prompt.md  — The prompt to paste at the start of a new Claude Code session
 ├── key-generator.html          — Internal browser tool for generating FNDBY licence keys
 │                                  (not deployed; uses same FNV-1a algo as electron/license.js)
 ├── vercel.json                 — SPA rewrite rule + CSP headers; outputDirectory: dist/renderer
@@ -1198,8 +1231,8 @@ Drafts are stored on the server continuously so nothing is lost when a user navi
 - Build for Electron: `npm run build:win` → `FundiBill-Setup-{version}.exe` in `/dist/`
 - `ELECTRON=true` env var switches Vite `base` to `./` for file-protocol compatibility
 - `release:patch/minor/major` scripts bump version, tag, and push `main` with follow-tags (triggers Electron auto-update via GitHub Releases)
-- **New work goes on a feature branch → Vercel preview test → fast-forward merge to `main` + version bump** (see Branching at the top)
-- Do not modify `CLAUDE.md` unless explicitly asked
+- **Each round: verify locally → bump version → commit (title = version + exact fixes) → push `main` + tag → document in section 13 and README** (see section 0)
+- **Update `CLAUDE.md` every round** (release log, plus anything the change made untrue) — except section 0, which only changes when the owner asks
 
 ### Code Style
 - All UI styles are inline React style objects (no CSS modules, no Tailwind)
@@ -1269,3 +1302,55 @@ Drafts are stored on the server continuously so nothing is lost when a user navi
 | `pdf.getLogoBase64(filePath)` | `pdf:getLogoBase64` | Read local logo file as base64 data URL |
 | `email.send(payload)` | `email:send` | Test email from Settings page |
 | `openExternal(url)` | `shell:openExternal` | Open URL in system browser (used for PayFast) |
+
+---
+
+## 13. RELEASE LOG (one entry per round, newest first)
+
+Every round (see section 0) adds an entry here and a row in the README table, in the same commit as the code. Entry template:
+
+```
+### vX.Y.Z — YYYY-MM-DD HH:MM SAST
+- Requested: <the request in the owner's words, one line>
+- Changed: <exact fixes/changes, one bullet each, as the owner would see them>
+- Files: <files touched>
+- Manual steps: <SQL / Edge Function deploys / cPanel uploads, and whether each is done or pending; "none" if none>
+- Verified: <what was checked locally>  | Not verified: <what could not be checked>
+- Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
+```
+
+### v1.8.32 — 2026-11-28 18:55 SAST
+- Requested: full project audit, README rewrite, up-to-date CLAUDE.md, an action list for later sessions, and a working agreement + release log so every round is documented.
+- Changed: no app behaviour. README rewritten for FundiBill (the old "Invoicy" text is gone); CLAUDE.md corrected (version, branching, schema, structure, undocumented features, stale email/licence text) and given section 0 (working agreement) and this log; added `docs/audit-2026-11-28.md`, `docs/action-list-2026-11-28.md`, `docs/clickup-import*` and `docs/new-session-prompt.md`; `.gitignore` ignores `.DS_Store`; removed an empty stray file named `git`; `.nvmrc` is now tracked. Footer version 1.8.31 → 1.8.32.
+- Files: `README.md`, `CLAUDE.md`, `docs/*`, `.gitignore`, `.nvmrc`, `package.json`, `package-lock.json`.
+- Manual steps: none for this round. (The audit's action list holds the pending deploys.)
+- Verified: production build passes. | Not verified: nothing else changed.
+
+### v1.8.31 — 2026-11-28 18:01 SAST
+- Requested: auto-sent invoices and reminders must get the same email care as manual sends so they stay out of spam; calmer welcome-email subject.
+- Changed: Gmail-connected users' emails (`api/send-gmail.js`) are now multipart with a real plain-text part plus HTML (quoted-printable), PDF base64 wrapped at 76 characters, safe encoded From name; the recurring-invoice and auto-reminder functions no longer send the placeholder text body, so the relay builds real plain text; welcome email subject is now "Welcome to FundiBill, your 7-day trial has started" (no emoji/dash/"Free"). Removed a stray `supabase/.DS_Store` (commit 172f1c3).
+- Files: `api/send-gmail.js`, `supabase/functions/process-recurring-invoices/index.ts`, `supabase/functions/send-auto-payment-reminders/index.ts`, `supabase/functions/send-welcome-email/index.ts`, `package.json`, `package-lock.json`.
+- Manual steps: Vercel part is live on push. **Pending (owner's terminal):** `supabase functions deploy send-welcome-email --project-ref hczeuxhvnprhffsnktpf`, and `supabase functions deploy process-recurring-invoices` / `send-auto-payment-reminders` with `--project-ref hczeuxhvnprhffsnktpf --no-verify-jwt` — until deployed, the cron emails and welcome subject are unchanged.
+- Verified: build; offline test of the Gmail message builder (plain text has no HTML, HTML round-trips, PDF intact, lines ≤ 76). | Not verified: a real send through the Gmail API.
+- Tag: none (before tagging started) — commits 97cab48, 8f68ae0, 172f1c3.
+
+### v1.8.30 — 2026-11-28 17:38 SAST
+- Requested: fix `send-reminder.php` emails failing DKIM and landing in junk (evidence from Gmail "Show original").
+- Changed: the SMTP relay now always sends `Date`, `To` and `Message-ID` (the cause of the DKIM failure) in the required order; both text parts are quoted-printable with transfer-encoding headers and no `wordwrap` (it was breaking tags and sentences); a real plain-text version is generated when `text_body` is empty or HTML; From name/subject RFC 2047-encoded and CR/LF stripped; PDF base64 wrapped at 76 and an undecodable PDF fails clearly; every SMTP reply is checked (rejected recipients returned in a new `rejected` array); EHLO uses the server hostname; `send.log` plus an `.htaccess` deny rule. New `test-build-message.php`.
+- Files: `send-reminder.php`, `test-build-message.php`, `CLAUDE.md`, `package.json`, `package-lock.json`.
+- Manual steps: **cPanel upload of `send-reminder.php` — DONE by the owner** (confirmed by a passing "Show original": DKIM/SPF/DMARC pass, `X-MC-Relay: Neutral`). Check that `https://api.fundibill.online/send.log` returns 403 — pending.
+- Verified: `php -l`, 8 offline cases in `test-build-message.php`, full SMTP session against a local stub (partial/all rejects, bad PDF, injection). | Not verified: Cc/Bcc and accented subject on the live server.
+- Commits: 044132b, a26add5.
+
+### v1.8.29 — 2026-11-27 22:05 SAST (includes work committed 2026-10-21)
+- Requested: stop line items being lost on save; fix the PDF footer covering lines and lines coming back in a different order; autosave drafts so nothing is lost when navigating away.
+- Changed: quotes and invoices now save header + lines in one database transaction and are verified after saving (new `save_estimate_with_items` / `save_invoice_with_items`, `sort_order` on line items); email, PDF and WhatsApp are built only from freshly loaded saved data, never from the form; a red banner blocks sending when stored lines don't match the stored total; quote→invoice conversion and recurring creation made atomic and error-checked; PDF rebuilt in normal flow (34pt margins, full header on page 1 only, repeating column header, closing block with totals/banking/terms on the last page); move-up/move-down arrows on lines and a notice for legacy documents with no recorded order; drafts autosave about 1.2 s after the last change and when leaving the page (sent/paid invoices keep the Save button).
+- Files: `src/pages/Invoices.jsx`, `src/pages/Estimates.jsx`, `src/utils/documentSave.js`, `src/pdf/PdfDocument.jsx`, `src/hooks/useAutosave.js`, new components (`IntegrityBanner`, `AutosaveIndicator`, `LineMoveButtons`, `LineOrderNotice`), `api/generate-invoice-pdf.js`, `supabase/functions/process-recurring-invoices/index.ts`, `supabase/migrations/add_atomic_document_save.sql`, `supabase/diagnostics/*`.
+- Manual steps: `add_atomic_document_save.sql` — DONE (the owner's `sort_order` query ran). Redeploy of `process-recurring-invoices` for the atomic-save change — pending/unconfirmed. Optional freeze scripts for legacy line order — owner's decision.
+- Verified: builds; sample PDFs rendered and text positions checked for 1–4 pages. | Not verified: autosave timing in a browser.
+- Commits: bf3169f, 1903973, 16991a8, 87b5aeb.
+
+### v1.8.28 — 2026-09-23 20:25 SAST
+- Show/hide banking details toggle extended to recurring invoice templates (commit c02888c). Earlier history: `git log` (1.8.26 and 1.8.27 added the per-document toggle).
+
+---
