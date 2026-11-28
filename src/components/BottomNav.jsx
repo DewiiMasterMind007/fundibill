@@ -25,6 +25,7 @@ const ClientsIcon    = ({ active }) => <Icon active={active}><path d="M17 21v-2a
 const ItemsIcon      = ({ active }) => <Icon size={20} active={active}><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></Icon>
 const ExpensesIcon   = ({ active }) => <Icon size={20} active={active}><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></Icon>
 const SettingsIcon   = ({ active }) => <Icon size={20} active={active}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></Icon>
+const RecurringIcon  = ({ active }) => <Icon size={20} active={active}><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></Icon>
 const TutorialIcon   = ()           => <Icon size={20}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></Icon>
 const SignOutIcon    = ()           => <Icon size={20}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></Icon>
 const MoreIcon       = ()           => <Icon size={22}><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/></Icon>
@@ -33,13 +34,13 @@ const MoreIcon       = ()           => <Icon size={22}><circle cx="5" cy="12" r=
 
 const TABS = [
   { path: '/dashboard', label: 'Dashboard', Icon: DashboardIcon, tutorial: 'nav-dashboard' },
-  { path: '/invoices',  label: 'Invoices',  Icon: InvoicesIcon,  tutorial: 'nav-invoices'  },
+  { path: '/invoices',  label: 'Invoices',  Icon: InvoicesIcon,  tutorial: 'nav-invoices', end: true },
   { path: '/estimates', label: 'Quotes', Icon: EstimatesIcon, tutorial: 'nav-estimates' },
   { path: '/clients',   label: 'Clients',   Icon: ClientsIcon,   tutorial: 'nav-clients'   },
 ]
 
 // Routes that live in the More drawer — used to highlight the More button
-const MORE_PATHS = ['/items', '/expenses', '/settings']
+const MORE_PATHS = ['/invoices/recurring', '/items', '/expenses', '/settings']
 
 // ─── BottomNav ────────────────────────────────────────────────────────────────
 
@@ -121,6 +122,18 @@ export default function BottomNav({ onTutorial, primaryColor = '#14b8a6' }) {
           borderRadius: 2,
           margin:       '0 auto 16px',
         }} />
+
+        {/* Recurring Invoices */}
+        <button
+          data-tutorial="nav-recurring-invoices"
+          style={drawerBtn()}
+          onClick={() => closeDrawerAndNavigate(() => window.location.hash = '#/invoices/recurring')}
+          onMouseEnter={e => { e.currentTarget.style.background = '#f8fafc' }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'none' }}
+        >
+          <RecurringIcon />
+          Recurring Invoices
+        </button>
 
         {/* Items */}
         <button
@@ -207,10 +220,11 @@ export default function BottomNav({ onTutorial, primaryColor = '#14b8a6' }) {
       }}>
 
         {/* ── Primary tabs ── */}
-        {TABS.map(({ path, label, Icon: TabIcon, tutorial }) => (
+        {TABS.map(({ path, label, Icon: TabIcon, tutorial, end }) => (
           <NavLink
             key={path}
             to={path}
+            end={end}
             data-tutorial={tutorial}
             style={({ isActive }) => ({
               flex:            1,

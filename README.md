@@ -82,6 +82,7 @@ Newest first, times in SAST. Full details (files, manual steps, what was and was
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.8.37 | 2026-11-28 20:58 | Mobile More menu gets Recurring Invoices (above Items). Quotes already had the Download / View + Download / Share changes from 1.8.36. |
 | 1.8.36 | 2026-11-28 20:54 | "Preview PDF" is now "Download / View"; on mobile one "Download / Share" button opens a sheet with Download / View, WhatsApp and Email (invoices and quotes). |
 | 1.8.35 | 2026-11-28 20:07 | Mobile autosave bubble can no longer be hidden by the keyboard; if autosave is skipped or fails, a note says why. |
 | 1.8.34 | 2026-11-28 20:00 | Mobile autosave notice is now a bubble that grows from the cursor to "Autosaved✅" and bursts. |

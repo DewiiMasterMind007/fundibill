@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.36 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.37 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -426,7 +426,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   │
 │   ├── components/
 │   │   ├── Sidebar.jsx          — Liquid-glass gradient sidebar (desktop), dynamic version
-│   │   ├── BottomNav.jsx        — Mobile bottom tab bar + slide-up More drawer,
+│   │   ├── BottomNav.jsx        — Mobile bottom tab bar + slide-up More drawer (Recurring Invoices, Items, Expenses, Settings, Tutorial, Sign Out),
 │   │   │                           dynamic version, Tutorial link
 │   │   ├── MobileHeader.jsx     — Sticky mobile header; page title or FundiBill wordmark;
 │   │   │                           business logo (falls back to initial avatar);
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.37 — 2026-11-28 20:58 SAST
+- Requested: Download / View and Download / Share on the quotes page too; a mobile way to reach Recurring Invoices (desktop sidebar has it) — in the More menu above Items.
+- Changed: the quotes-page Download / View + Download / Share changes were already shipped for quotes in 1.8.36 (same code in `Estimates.jsx`), so nothing further was needed there. Mobile More menu now lists Recurring Invoices, Items, Expenses, Settings, then Tutorial and Sign Out; the bottom bar is unchanged (Dashboard, Invoices, Quotes, Clients, More). On the Recurring Invoices page the More button is highlighted (the Invoices tab no longer also lights up there).
+- Files: `src/components/BottomNav.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: production build passes. | Not verified: not tapped through on a phone (drawer item opens `#/invoices/recurring`, same route the desktop sidebar uses).
+- Tag: v1.8.37
 
 ### v1.8.36 — 2026-11-28 20:54 SAST
 - Requested: clearer PDF/share buttons — desktop "Preview PDF" renamed "Download/View"; on mobile remove the small PDF icon and make the bottom "Share" button a single "Download / Share" that opens a popup with Download/View, WhatsApp and Email.
