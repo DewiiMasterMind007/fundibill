@@ -313,7 +313,6 @@ async function sendViaSmtp(profile: Record<string, any>, args: {
         to_email: args.to,
         subject: args.subject,
         html_body: args.html,
-        text_body: 'Please view this email in an HTML-capable client.',
         pdf_base64: args.pdfBase64,
         pdf_filename: args.pdfFilename,
       }),

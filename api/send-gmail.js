@@ -23,6 +23,129 @@ function encodeEmailSubject(subject) {
   return `=?UTF-8?B?${encoded}?=`;
 }
 
+// ── Message building ─────────────────────────────────────────────────────────
+// Kept in this file (not a shared module) because Vercel only transpiles each
+// function's entry file. Exported so the message can be inspected offline.
+
+function cleanHeader(value) {
+  return String(value ?? '').replace(/[\r\n\0]+/g, ' ').trim();
+}
+
+// "Name <addr>" with the name made safe: RFC 2047 when non-ASCII, quoted when it
+// has specials, never containing a line break.
+function formatFromHeader(name, address) {
+  const n = cleanHeader(name);
+  if (!n) return `<${address}>`;
+  if (/[^\x20-\x7E]/.test(n)) return `=?UTF-8?B?${Buffer.from(n, 'utf8').toString('base64')}?= <${address}>`;
+  if (/^[A-Za-z0-9 !#$%&'*+\-/=?^_`{|}~]+$/.test(n)) return `${n} <${address}>`;
+  return `"${n.replace(/["\\]/g, '\\$&')}" <${address}>`;
+}
+
+// Base64 wrapped at 76 characters with CRLF (RFC 2045) — one unbroken line of
+// base64 breaks the 998-character line limit and is a spam signal.
+function wrapBase64(b64) {
+  return String(b64).replace(/\s+/g, '').replace(/(.{76})/g, '$1\r\n').replace(/\r\n$/, '');
+}
+
+function decodeEntities(str) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '\u2014', ndash: '\u2013', hellip: '\u2026', rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201D', ldquo: '\u201C', copy: '\u00A9' };
+  return str
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
+    .replace(/&([a-z]+);/gi, (m, n) => (named[n.toLowerCase()] !== undefined ? named[n.toLowerCase()] : m));
+}
+
+// A real plain-text rendering of an HTML email (same rules as send-reminder.php).
+function htmlToText(html) {
+  let t = String(html || '');
+  t = t.replace(/<(head|style|script|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  t = t.replace(/<!--[\s\S]*?-->/g, '');
+  t = t.replace(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a\s*>/gi, (m, d, sq, inner) => {
+    const url = decodeEntities((d !== undefined && d !== '' ? d : sq || '').trim());
+    const txt = decodeEntities(inner.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+    if (!url || url[0] === '#') return txt;
+    if (/^mailto:/i.test(url)) {
+      const addr = url.slice(7);
+      return !txt || txt === addr ? addr : `${txt} (${addr})`;
+    }
+    if (!txt || txt === url) return url;
+    return `${txt} (${url})`;
+  });
+  t = t.replace(/<\s*br\s*\/?>/gi, '\n');
+  t = t.replace(/<\s*hr\b[^>]*>/gi, '\n----\n');
+  t = t.replace(/<\s*li\b[^>]*>/gi, '\n- ');
+  t = t.replace(/<\/\s*(p|div|tr|h[1-6]|li|table|ul|ol|blockquote)\s*>/gi, '\n');
+  t = t.replace(/<\/\s*(td|th)\s*>/gi, ' ');
+  t = t.replace(/<[^>]*>/g, '');
+  t = decodeEntities(t).replace(/\u00A0/g, ' ');
+  t = t.split(/\r\n|\r|\n/).map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n');
+  return t.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// Quoted-printable for the text parts (CRLF line endings, lines <= 76 chars).
+function encodeQuotedPrintable(str) {
+  const bytes = Buffer.from(String(str).replace(/\r\n|\r|\n/g, '\r\n'), 'utf8');
+  let out = '';
+  let line = '';
+  const push = (chunk) => {
+    if (line.length + chunk.length > 75) { out += line + '=\r\n'; line = ''; }
+    line += chunk;
+  };
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b === 13 && bytes[i + 1] === 10) { out += line + '\r\n'; line = ''; i++; continue; }
+    const nextIsEol = i + 1 >= bytes.length || (bytes[i + 1] === 13 && bytes[i + 2] === 10);
+    const printable = (b >= 33 && b <= 126 && b !== 61) || ((b === 32 || b === 9) && !nextIsEol);
+    push(printable ? String.fromCharCode(b) : '=' + b.toString(16).toUpperCase().padStart(2, '0'));
+  }
+  return out + line;
+}
+
+export function buildRawEmail({ fromHeader, to, cc, bcc, subject, html, pdfBase64, pdfFilename }) {
+  const stamp = Date.now();
+  const rand = Math.random().toString(16).slice(2, 12);
+  const inner = `alt_${rand}${stamp}`;
+  const outer = `mixed_${rand}${stamp}`;
+  const filename = cleanHeader(pdfFilename || 'document.pdf').replace(/[^A-Za-z0-9._ ()\-]/g, '_') || 'document.pdf';
+
+  const headers =
+    `From: ${fromHeader}\r\n` +
+    `To: ${cleanHeader(to)}\r\n` +
+    (cc ? `Cc: ${cleanHeader(cc)}\r\n` : '') +
+    // Gmail's send API delivers to Bcc recipients and strips the header from the delivered copy.
+    (bcc ? `Bcc: ${cleanHeader(bcc)}\r\n` : '') +
+    `Subject: ${encodeEmailSubject(cleanHeader(subject))}\r\n` +
+    `MIME-Version: 1.0\r\n`;
+
+  const alternative =
+    `--${inner}\r\n` +
+    `Content-Type: text/plain; charset="UTF-8"\r\n` +
+    `Content-Transfer-Encoding: quoted-printable\r\n\r\n` +
+    `${encodeQuotedPrintable(htmlToText(html))}\r\n` +
+    `--${inner}\r\n` +
+    `Content-Type: text/html; charset="UTF-8"\r\n` +
+    `Content-Transfer-Encoding: quoted-printable\r\n\r\n` +
+    `${encodeQuotedPrintable(html)}\r\n` +
+    `--${inner}--\r\n`;
+
+  if (pdfBase64) {
+    return headers +
+      `Content-Type: multipart/mixed; boundary="${outer}"\r\n\r\n` +
+      `--${outer}\r\n` +
+      `Content-Type: multipart/alternative; boundary="${inner}"\r\n\r\n` +
+      alternative + `\r\n` +
+      `--${outer}\r\n` +
+      `Content-Type: application/pdf; name="${filename}"\r\n` +
+      `Content-Transfer-Encoding: base64\r\n` +
+      `Content-Disposition: attachment; filename="${filename}"\r\n\r\n` +
+      `${wrapBase64(pdfBase64)}\r\n` +
+      `--${outer}--\r\n`;
+  }
+  return headers +
+    `Content-Type: multipart/alternative; boundary="${inner}"\r\n\r\n` +
+    alternative;
+}
+
 // Refresh an expired/near-expiry Gmail access token and persist the new
 // token + expiry onto the user's profile row.
 async function refreshGmailToken(supabase, userId, refreshToken) {
@@ -114,49 +237,15 @@ export default async function handler(req, res) {
       }
     }
 
-    // Step 3: Build the RFC 2822 email message.
-    const boundary = 'fundibill_boundary_' + Date.now();
-    const fromHeader = `${from_name || 'FundiBill'} <${profile.gmail_connected_email}>`;
-    const encodedSubject = encodeEmailSubject(subject);
-    const htmlBase64 = base64UrlEncodeBody(html);
-    // Gmail's send API honors a Cc/Bcc header in the raw RFC 2822 message —
-    // it actually delivers to those recipients and strips Bcc from the copy
-    // other recipients see, same as any standard SMTP relay would.
-    const ccHeader  = cc  ? `Cc: ${cc}\r\n`  : '';
-    const bccHeader = bcc ? `Bcc: ${bcc}\r\n` : '';
-
-    let rawEmail;
-    if (pdf_base64) {
-      rawEmail =
-        `From: ${fromHeader}\r\n` +
-        `To: ${to}\r\n` +
-        ccHeader +
-        bccHeader +
-        `Subject: ${encodedSubject}\r\n` +
-        `MIME-Version: 1.0\r\n` +
-        `Content-Type: multipart/mixed; boundary="${boundary}"\r\n\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: text/html; charset="UTF-8"\r\n` +
-        `Content-Transfer-Encoding: base64\r\n\r\n` +
-        `${htmlBase64}\r\n\r\n` +
-        `--${boundary}\r\n` +
-        `Content-Type: application/pdf; name="${pdf_filename || 'document.pdf'}"\r\n` +
-        `Content-Transfer-Encoding: base64\r\n` +
-        `Content-Disposition: attachment; filename="${pdf_filename || 'document.pdf'}"\r\n\r\n` +
-        `${pdf_base64}\r\n\r\n` +
-        `--${boundary}--`;
-    } else {
-      rawEmail =
-        `From: ${fromHeader}\r\n` +
-        `To: ${to}\r\n` +
-        ccHeader +
-        bccHeader +
-        `Subject: ${encodedSubject}\r\n` +
-        `MIME-Version: 1.0\r\n` +
-        `Content-Type: text/html; charset="UTF-8"\r\n` +
-        `Content-Transfer-Encoding: base64\r\n\r\n` +
-        `${htmlBase64}`;
-    }
+    // Step 3: Build the RFC 2822 email message (multipart/alternative: real
+    // plain text + HTML, wrapped base64 attachment). Gmail adds Date and
+    // Message-ID itself and signs the message with the connected account's DKIM.
+    const rawEmail = buildRawEmail({
+      fromHeader: formatFromHeader(from_name || 'FundiBill', profile.gmail_connected_email),
+      to, cc, bcc, subject, html,
+      pdfBase64: pdf_base64,
+      pdfFilename: pdf_filename,
+    });
 
     const encodedMessage = base64UrlEncode(rawEmail);
 
@@ -182,10 +271,4 @@ export default async function handler(req, res) {
     console.error('send-gmail error:', error.message);
     return res.status(500).json({ error: 'Failed to send email' });
   }
-}
-
-// Base64-encode a UTF-8 string for the HTML MIME part (not the outer
-// base64url message-level encoding — that happens once, in base64UrlEncode).
-function base64UrlEncodeBody(str) {
-  return Buffer.from(str, 'utf-8').toString('base64');
 }
