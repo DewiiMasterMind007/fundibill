@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.34 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.35 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1211,7 +1211,7 @@ Drafts are stored on the server continuously so nothing is lost when a user navi
 - **When it does NOT save:** read-only (trial ended); the integrity banner is showing (then the explicit Save button and "Unsaved changes. Press Save to keep them." plus a `beforeunload` warning apply); no client chosen; no line with content; number or dates missing. The indicator shows the matching hint.
 - **Safety rules (do not remove):** one save at a time — `busyRef` makes autosave return `{ retry: true }` while an explicit save runs, and `handleSave` calls `autosave.settle()` first; autosave omits `status`, `amount_paid` and `previous_status` when updating an existing document (so a stale device can never undo a send, payment or approval made elsewhere); since 1.8.33 it runs for every status, not just drafts, so editing a sent/paid invoice or sent/approved quote autosaves too — note this does NOT recalculate `amount_paid`/status if the total changes, same as the explicit Save; it never creates catalog items (`syncCatalog()` runs only on explicit save and in `prepareForSend`); a duplicate document number is checked only when creating or when the number changed (`lastSavedNumberRef`).
 - **Dirty tracking:** `savedSnapshotRef` is the hook's `baselineRef`. For an existing document it is set once `bankingLoaded` is true; autosave success and explicit save both update it.
-- **Mobile notice:** on mobile `AutosaveIndicator` (prop `floating`) renders, via a portal on `document.body` (so no parent layout can hide it), a bubble at the text cursor (position measured from the focused input/textarea; centre of screen if nothing is focused): a small pulsing dot while saving, then on success a green bubble that blows up to "Autosaved✅" and bursts with small shards (~2 s, CSS keyframes `fbBlow`/`fbShard`). The thin status bar remains on every device.
+- **Mobile notice:** on mobile `AutosaveIndicator` (prop `floating`) renders, via a portal on `document.body` (so no parent layout can hide it), a bubble at the text cursor (position measured from the focused input/textarea; centre of screen if nothing is focused; always clamped into the visible area via `window.visualViewport` so the on-screen keyboard can't hide it): a small pulsing dot while saving, then on success a green bubble that blows up to "Autosaved✅" and bursts with small shards (~2 s, CSS keyframes `fbBlow`/`fbShard`). If autosave is skipped (e.g. no client chosen yet) or fails, a grey/red note bubble at the cursor says why for ~4 s, so a silent non-save can't go unnoticed. The thin status bar remains on every device.
 - **Errors:** shown in the indicator ("Not saved: …", "Retry now") and retried every 8s. Skips (missing client/line) are hints, not errors.
 - **Known limits:** last writer wins between devices (no merge); `RecurringForm` templates are not autosaved; a brand-new document only starts saving once it has a client and one line; an abandoned new document remains in the list as a draft.
 
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.35 — 2026-11-28 20:07 SAST
+- Requested: typing in a line item's Description on mobile gave no autosave notice until the field lost focus; it must autosave and tell the user while typing in any field.
+- Changed: the mobile bubble is now clamped to the visible area (on-screen keyboard / panned viewport) so it cannot be drawn off-screen while a lower field like Description is focused; when autosave is skipped (e.g. no client picked yet) or fails, a grey/red note bubble at the cursor now says why instead of staying silent.
+- Files: `src/components/AutosaveIndicator.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes; code reading shows Description edits do change the autosave snapshot (`updateLine` -> `draftItems`) and are saved by the same debounce as every other field. | Not verified: root cause on a real phone. The save logic is the same for every field, so the likely causes are (a) the bubble being drawn off-screen behind the keyboard, or (b) autosave skipped because no client had been selected (typing in the client box does not select one). If it still fails, the note bubble will now name the reason.
+- Tag: v1.8.35
 
 ### v1.8.34 — 2026-11-28 20:00 SAST
 - Requested: mobile still showed no save progress; wanted a small bubble from the cursor that blows up to show "Autosaved✅" and then pops.

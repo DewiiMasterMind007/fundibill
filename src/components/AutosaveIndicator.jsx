@@ -32,6 +32,18 @@ function caretPoint() {
   }
 }
 
+function place(base, dy = -34) {
+  const vv = window.visualViewport
+  const top = vv ? vv.offsetTop : 0
+  const left = vv ? vv.offsetLeft : 0
+  const w = vv ? vv.width : window.innerWidth
+  const h = vv ? vv.height : window.innerHeight
+  return {
+    x: Math.min(Math.max(base.x, left + 90), left + w - 90),
+    y: Math.min(Math.max(base.y + dy, top + 50), top + h - 50),
+  }
+}
+
 const CSS = `
 @keyframes fbDot { 0%,100% { transform: translate(-50%,-50%) scale(.7); opacity:.55 } 50% { transform: translate(-50%,-50%) scale(1.15); opacity:1 } }
 @keyframes fbBlow {
@@ -45,6 +57,7 @@ const CSS = `
   92%  { transform: scale(1.4); opacity: 0 }
   100% { transform: scale(1.4); opacity: 0 }
 }
+@keyframes fbNote { 0% { opacity: 0; transform: translate(-50%,-30%) } 10%,85% { opacity: 1; transform: translate(-50%,-50%) } 100% { opacity: 0; transform: translate(-50%,-50%) } }
 @keyframes fbText { 0%,22% { opacity: 0 } 40%,84% { opacity: 1 } 90%,100% { opacity: 0 } }
 @keyframes fbShard { 0%,84% { transform: translate(-50%,-50%) scale(0); opacity: 0 } 86% { opacity: 1; transform: translate(-50%,-50%) scale(1) } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.3) } }
 `
@@ -52,6 +65,7 @@ const CSS = `
 export default function AutosaveIndicator({ status, message, onRetry, manualHint, floating }) {
   const lastPoint = useRef(null)
   const [anim, setAnim] = useState(null)
+  const [note, setNote] = useState(null)
 
   useEffect(() => {
     if (!floating) return
@@ -60,14 +74,20 @@ export default function AutosaveIndicator({ status, message, onRetry, manualHint
     if (status === 'saved') {
       const id = Date.now()
       const base = lastPoint.current || { x: window.innerWidth / 2, y: window.innerHeight * 0.4 }
-      const x = Math.min(Math.max(base.x, 90), window.innerWidth - 90)
-      const y = Math.max(base.y - 34, 50)
+      const { x, y } = place(base)
       setAnim({ id, x, y })
       setTimeout(() => setAnim(a => (a && a.id === id ? null : a)), ANIM_MS)
       return
     }
+    if (status === 'error' || (status === 'idle' && message)) {
+      const id = Date.now()
+      const base = lastPoint.current || { x: window.innerWidth / 2, y: window.innerHeight * 0.4 }
+      const { x, y } = place(base, -40)
+      setNote({ id, x, y, text: status === 'error' ? `Not saved: ${message}` : message, bad: status === 'error' })
+      setTimeout(() => setNote(n => (n && n.id === id ? null : n)), 4200)
+    }
     if (status !== 'saving' && status !== 'pending') setAnim(null)
-  }, [status, floating])
+  }, [status, message, floating])
 
   let text = null
   let color = '#64748b'
@@ -107,10 +127,20 @@ export default function AutosaveIndicator({ status, message, onRetry, manualHint
           ))}
         </div>
       )
+    } else if (note) {
+      bubble = (
+        <div key={note.id} aria-hidden="true" style={{
+          position: 'fixed', left: note.x, top: note.y, zIndex: 100000, pointerEvents: 'none',
+          maxWidth: '80vw', padding: '8px 14px', borderRadius: 14, fontSize: 13, fontWeight: 600, textAlign: 'center',
+          color: '#fff', background: note.bad ? '#dc2626' : '#475569', boxShadow: '0 4px 14px rgba(0,0,0,.3)',
+          animation: 'fbNote 4200ms ease-out forwards',
+        }}>{note.text}</div>
+      )
     } else if (status === 'saving' || status === 'pending') {
+      const p = place(base)
       bubble = (
         <div aria-hidden="true" style={{
-          position: 'fixed', left: Math.min(Math.max(base.x, 20), window.innerWidth - 20), top: Math.max(base.y - 34, 30),
+          position: 'fixed', left: p.x, top: p.y,
           width: 12, height: 12, borderRadius: '50%', background: '#38bdf8', zIndex: 100000, pointerEvents: 'none',
           boxShadow: '0 0 8px rgba(56,189,248,.7)', animation: 'fbDot 0.9s ease-in-out infinite',
         }} />
