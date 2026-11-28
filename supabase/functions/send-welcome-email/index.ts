@@ -296,7 +296,7 @@ Deno.serve(async (req: Request) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         to_email: userEmail,
-        subject: 'Welcome to FundiBill — Your Free Trial Has Started! 🎉',
+        subject: 'Welcome to FundiBill, your 7-day trial has started',
         html_body: html,
         from_name: 'The FundiBill Team',
         smtp_host: smtpHost,
