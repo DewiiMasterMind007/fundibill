@@ -82,6 +82,7 @@ Newest first, times in SAST. Full details (files, manual steps, what was and was
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.8.44 | 2026-11-28 22:14 | "App Built by Fundi AI" (linked to fundiai.co.za) under the version number in the sidebar and mobile More menu. |
 | 1.8.43 | 2026-11-28 22:08 | Recurring Invoices page gets a Help (?) button with tips for setting up recurring invoices. |
 | 1.8.42 | 2026-11-28 21:39 | New-signup alert email now goes through the main relay (api.fundibill.online). Needs an Edge Function redeploy. |
 | 1.8.41 | 2026-11-28 21:30 | Invoice "Amount Paid" is now read-only and only changes when a payment is recorded or deleted. |

@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.43 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.44 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.44 — 2026-11-28 22:14 SAST
+- Requested: add "App Built by Fundi AI" (Fundi AI clickable, to https://fundiai.co.za) under the version number in the desktop sidebar and the mobile More menu.
+- Changed: new footer line under the version in `Sidebar.jsx` (desktop) and `BottomNav.jsx` (mobile More drawer). "Fundi AI" is an underlined link to https://fundiai.co.za that opens in a new tab (in the Windows app it opens in the system browser via `window.db.openExternal`).
+- Files: `src/components/Sidebar.jsx`, `src/components/BottomNav.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes. | Not verified: not viewed in a browser; Windows app link not tested.
+- Tag: v1.8.44
 
 ### v1.8.43 — 2026-11-28 22:08 SAST
 - Requested: tidy the `notify-new-signup` deploy note in CLAUDE.md; add a Help button to the Recurring Invoices page like the other pages, with tips on setting up a recurring invoice.

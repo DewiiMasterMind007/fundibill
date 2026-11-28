@@ -301,6 +301,13 @@ export default function Sidebar({ onTutorial, primaryColor = '#14b8a6' }) {
           <div style={{ padding: '6px 14px 0', fontSize: 11, color: 'rgba(255,255,255,0.30)' }}>
             v{__APP_VERSION__}
           </div>
+          <div style={{ padding: '2px 14px 0', fontSize: 11, color: 'rgba(255,255,255,0.30)' }}>
+            App Built by{' '}
+            <a href="https://fundiai.co.za" target="_blank" rel="noopener noreferrer" onClick={e => { if (window.db?.openExternal) { e.preventDefault(); window.db.openExternal('https://fundiai.co.za') } }}
+              style={{ color: 'rgba(255,255,255,0.60)', textDecoration: 'underline' }}>
+              Fundi AI
+            </a>
+          </div>
         </div>
 
       </div>

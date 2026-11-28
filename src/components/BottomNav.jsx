@@ -199,6 +199,13 @@ export default function BottomNav({ onTutorial, primaryColor = '#14b8a6' }) {
         <div style={{ padding: '10px 16px 0', fontSize: 11, color: '#94a3b8', textAlign: 'center' }}>
           v{__APP_VERSION__}
         </div>
+        <div style={{ padding: '2px 16px 0', fontSize: 11, color: '#94a3b8', textAlign: 'center' }}>
+          App Built by{' '}
+          <a href="https://fundiai.co.za" target="_blank" rel="noopener noreferrer" onClick={e => { if (window.db?.openExternal) { e.preventDefault(); window.db.openExternal('https://fundiai.co.za') } }}
+            style={{ color: '#0d9488', textDecoration: 'underline' }}>
+            Fundi AI
+          </a>
+        </div>
       </div>
 
       {/* ── Bottom tab bar ───────────────────────────────────────────────────── */}
