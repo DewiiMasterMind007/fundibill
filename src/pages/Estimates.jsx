@@ -747,12 +747,11 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
 
   // ── Autosave (drafts) ───────────────────────────────────────────────────────
   // Every pause in typing stores the quote on the server, so it is never lost and is
-  // identical on every device. Only drafts autosave; a quote that has been sent/approved
-  // keeps its explicit Save button (and warns on leaving with unsaved changes).
+  // identical on every device. Every status autosaves (draft, sent, approved...); status
+  // is never written by autosave.
   const busyRef = useRef(false)
   const lastSavedNumberRef = useRef(estimate?.estimate_number || null)
-  const isDraft = (estimate?.status ?? 'draft') === 'draft' && form.status === 'draft'
-  const autosaveEnabled = !isReadOnly && isDraft && integrity.ok && bankingLoaded
+  const autosaveEnabled = !isReadOnly && integrity.ok && bankingLoaded
   const snapshot = currentSnapshot()
 
   async function autosaveDraft() {
@@ -773,11 +772,8 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
     }
     const header = buildHeader()
     if (knownId) {
-      // Another device may have sent, paid or approved this quote since it was opened here;
-      // never push a stale draft over that, and never touch status/payment fields from autosave.
-      const { data: live, error: liveErr } = await supabase.from('estimates').select('status').eq('id', knownId).maybeSingle()
-      if (liveErr) throw new Error(liveErr.message)
-      if (live && live.status !== 'draft') throw new Error('This quote is no longer a draft (it was changed elsewhere). Reload it before editing.')
+      // Autosave never touches status or payment fields, so a send, payment or approval
+      // made on another device is never overwritten by this save.
       delete header.status
     }
     const saved = await saveDocument(supabase, 'estimate', { id: knownId, userId: user.id, header, items })
@@ -1345,6 +1341,7 @@ function EstimateForm({ estimate, clients, catalog, settings, onBack, onSaved, o
       </div>
 
       <AutosaveIndicator
+        floating={isMobile}
         status={autosave.status}
         message={autosave.message}
         onRetry={autosave.retry}

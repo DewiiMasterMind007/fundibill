@@ -1000,12 +1000,11 @@ function InvoiceForm({ invoice, clients, catalog, settings, onBack, onSaved, onD
 
   // ── Autosave (drafts) ───────────────────────────────────────────────────────
   // Every pause in typing stores the invoice on the server, so it is never lost and is
-  // identical on every device. Only drafts autosave; an invoice that has been sent/paid
-  // keeps its explicit Save button (and warns on leaving with unsaved changes).
+  // identical on every device. Every status autosaves (draft, sent, paid...); status and payment
+  // fields are never written by autosave.
   const busyRef = useRef(false)
   const lastSavedNumberRef = useRef(invoice?.invoice_number || null)
-  const isDraft = (invoice?.status ?? 'draft') === 'draft' && form.status === 'draft'
-  const autosaveEnabled = !isReadOnly && isDraft && integrity.ok && bankingLoaded
+  const autosaveEnabled = !isReadOnly && integrity.ok && bankingLoaded
   const snapshot = currentSnapshot()
 
   async function autosaveDraft() {
@@ -1026,11 +1025,8 @@ function InvoiceForm({ invoice, clients, catalog, settings, onBack, onSaved, onD
     }
     const header = buildHeader()
     if (knownId) {
-      // Another device may have sent, paid or approved this invoice since it was opened here;
-      // never push a stale draft over that, and never touch status/payment fields from autosave.
-      const { data: live, error: liveErr } = await supabase.from('invoices').select('status').eq('id', knownId).maybeSingle()
-      if (liveErr) throw new Error(liveErr.message)
-      if (live && live.status !== 'draft') throw new Error('This invoice is no longer a draft (it was changed elsewhere). Reload it before editing.')
+      // Autosave never touches status or payment fields, so a send, payment or approval
+      // made on another device is never overwritten by this save.
       delete header.status; delete header.amount_paid; delete header.previous_status
     }
     const saved = await saveDocument(supabase, 'invoice', { id: knownId, userId: user.id, header, items })
@@ -1774,6 +1770,7 @@ function InvoiceForm({ invoice, clients, catalog, settings, onBack, onSaved, onD
       </div>
 
       <AutosaveIndicator
+        floating={isMobile}
         status={autosave.status}
         message={autosave.message}
         onRetry={autosave.retry}

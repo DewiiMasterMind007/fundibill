@@ -82,6 +82,7 @@ Newest first, times in SAST. Full details (files, manual steps, what was and was
 
 | Version | Date | What changed |
 |---|---|---|
+| 1.8.33 | 2026-11-28 19:53 | Autosave now also works on sent/paid invoices and sent/approved quotes; mobile shows a "Saving… / Saved to your account" pill. |
 | 1.8.32 | 2026-11-28 18:55 | Documentation round: full audit, README rewrite, up-to-date CLAUDE.md, action list, working agreement and release log. No app behaviour changed. |
 | 1.8.31 | 2026-11-28 18:01 | Gmail-sent and auto-sent emails get a real plain-text part; recurring/reminder emails stop sending placeholder text; calmer welcome email subject. |
 | 1.8.30 | 2026-11-28 17:38 | SMTP relay fixed: always sends Date/To/Message-ID (DKIM was failing), quoted-printable bodies, generated plain text, checked SMTP replies, send log. |
@@ -119,7 +120,7 @@ docs/                   Audit reports
 
 ## Things worth knowing
 
-- **Saving documents:** invoices and quotes are saved through one atomic database function and verified after saving; drafts autosave as you type. Never write a document's header and line items separately. Rules are in `CLAUDE.md` section 10.
+- **Saving documents:** invoices and quotes are saved through one atomic database function and verified after saving; documents autosave as you type. Never write a document's header and line items separately. Rules are in `CLAUDE.md` section 10.
 - **Sending:** PDFs, emails and WhatsApp shares are always built from freshly loaded, saved data — never from what is on screen.
 - **Email:** users send either through their connected Gmail (`api/send-gmail.js`) or their own SMTP server via the PHP relay. Both generate a real plain-text part alongside the HTML.
 - **Desktop vs web data:** both use the same Supabase backend. (An early prototype stored data in a local SQLite file; that was abandoned and is not used.)

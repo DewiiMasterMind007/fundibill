@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.32 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.33 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -459,7 +459,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   │   ├── SettingsWizard.jsx         — Guided one-setting-at-a-time Settings walkthrough
 │   │   │                                 (App-level overlay; `data-wizard` targets in Settings.jsx)
 │   │   ├── IntegrityBanner.jsx        — Red "line items don't match its total" banner (Section 10)
-│   │   ├── AutosaveIndicator.jsx      — Draft autosave status bar (Section 10)
+│   │   ├── AutosaveIndicator.jsx      — Autosave status bar + floating mobile "Saved" pill (Section 10)
 │   │   ├── LineMoveButtons.jsx        — Move-up/move-down arrows on invoice/quote lines
 │   │   └── LineOrderNotice.jsx        — "original line order wasn't recorded" notice
 │   │
@@ -697,7 +697,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 - Recurring invoices: schedule (daily/weekly/monthly/yearly), immediate first invoice creation, `next_send_date` advancement, pause/resume, edit, amber notification banner on auto-creation. Subsequent invoices (beyond the first) are created by the `process-recurring-invoices` cron edge function — see "Auto-Send Recurring Invoices" below. Optional auto-send-by-email per template — same section.
 - **Bulk delete:** Gmail-style row selection on the invoice list with a confirmation before deleting
 - **Show/hide banking details:** per-invoice, per-quote and per-recurring-template toggle (`show_banking_details`); when off the PDF omits the banking block
-- **Draft autosave, integrity banner, line reorder arrows:** see Section 10
+- **Autosave (all statuses), integrity banner, line reorder arrows:** see Section 10
 - **Quick-create:** Navigating with `location.state.quickCreate = true` auto-opens new invoice form
 
 ### Partial Payments (`v3`)
@@ -1204,13 +1204,14 @@ These exist because of Known Issue #16 (a quote went out with 9 lines while the 
 - Never clear the URL hash before Supabase's `detectSessionInUrl` has read it (causes "Auth session missing!" on password reset)
 - **Auth loading/restoration pattern:** `AuthContext` does **not** call `supabase.auth.getSession()` on mount. On a hard full-page reload (e.g. the OAuth-style redirect back from `/api/gmail-callback.js`), `getSession()` can resolve with a stale `session: null` before the Supabase client finishes restoring the real session from `localStorage`, which would flip `loading` to `false` with no user and briefly bounce an already-logged-in user to the login screen. Instead, `loading` (exposed as `authLoading` in `App.jsx`) starts `true` and is only set `false` inside the `onAuthStateChange` callback — whose first invocation (`event: 'INITIAL_SESSION'`) fires only once Supabase has actually finished restoring the session, so it's the single source of truth. `App.jsx`'s top-level guard renders nothing while `authLoading` is true, `<Auth/>` only once `authLoading` is false and `user` is null — never based on a mid-restoration snapshot.
 
-### Draft autosave (quotes and invoices)
+### Autosave (quotes and invoices, every status)
 Drafts are stored on the server continuously so nothing is lost when a user navigates away, closes the app or switches device. Implemented by `src/hooks/useAutosave.js` + `src/components/AutosaveIndicator.jsx`, wired into `EstimateForm` (`Estimates.jsx`) and `InvoiceForm` (`Invoices.jsx`).
 - **When it saves:** 1.2s after the last change (any field, line edit, add/remove/reorder, client, banking choice); immediately when the tab is hidden or closed (`visibilitychange`, `pagehide`); when the form unmounts (navigating to another page); and before Back completes (`goBack` awaits `autosave.flush()`, then the parent's `handleBack` calls `load()` to refresh the list).
 - **What it saves:** the whole form through `saveDocument()` (the atomic RPC), with the same all-or-nothing guarantees as an explicit save. Lines are taken with `draftItems()` (keeps half-typed lines, even with no name); explicit save/send still use `normalizeItems()` and reject unnamed priced lines. Displayed totals and `currentSnapshot()` use `draftItems()`, so the form total equals what is stored.
-- **When it does NOT save:** read-only (trial ended); status is not `draft` (sent/approved/paid documents keep the explicit Save button and show "Unsaved changes. Press Save to keep them." plus a `beforeunload` warning); the integrity banner is showing; no client chosen; no line with content; number or dates missing. The indicator shows the matching hint.
-- **Safety rules (do not remove):** one save at a time — `busyRef` makes autosave return `{ retry: true }` while an explicit save runs, and `handleSave` calls `autosave.settle()` first; autosave omits `status`, `amount_paid` and `previous_status` when updating an existing document and first re-reads the stored status, erroring if it is no longer `draft` (a stale device must not undo a send/payment made elsewhere); it never creates catalog items (`syncCatalog()` runs only on explicit save and in `prepareForSend`); a duplicate document number is checked only when creating or when the number changed (`lastSavedNumberRef`).
+- **When it does NOT save:** read-only (trial ended); the integrity banner is showing (then the explicit Save button and "Unsaved changes. Press Save to keep them." plus a `beforeunload` warning apply); no client chosen; no line with content; number or dates missing. The indicator shows the matching hint.
+- **Safety rules (do not remove):** one save at a time — `busyRef` makes autosave return `{ retry: true }` while an explicit save runs, and `handleSave` calls `autosave.settle()` first; autosave omits `status`, `amount_paid` and `previous_status` when updating an existing document (so a stale device can never undo a send, payment or approval made elsewhere); since 1.8.33 it runs for every status, not just drafts, so editing a sent/paid invoice or sent/approved quote autosaves too — note this does NOT recalculate `amount_paid`/status if the total changes, same as the explicit Save; it never creates catalog items (`syncCatalog()` runs only on explicit save and in `prepareForSend`); a duplicate document number is checked only when creating or when the number changed (`lastSavedNumberRef`).
 - **Dirty tracking:** `savedSnapshotRef` is the hook's `baselineRef`. For an existing document it is set once `bankingLoaded` is true; autosave success and explicit save both update it.
+- **Mobile notice:** on mobile `AutosaveIndicator` also shows a floating pill under the header — "Saving…", then "✓ Saved to your account" for 2.5 s, or a red "Not saved" — because the thin status bar is easy to miss.
 - **Errors:** shown in the indicator ("Not saved: …", "Retry now") and retried every 8s. Skips (missing client/line) are hints, not errors.
 - **Known limits:** last writer wins between devices (no merge); `RecurringForm` templates are not autosaved; a brand-new document only starts saving once it has a client and one line; an abandoned new document remains in the list as a draft.
 
@@ -1318,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.33 — 2026-11-28 19:53 SAST
+- Requested: autosave must also work on invoices/quotes that are already sent, and mobile must show a notice that changes were saved.
+- Changed: autosave now runs for every status (sent, partial, paid, approved… not just drafts) on both invoices and quotes; it still never writes status or payment fields. On mobile a floating pill appears under the header: "Saving…", then "✓ Saved to your account" for a couple of seconds (red "Not saved" on failure). The desktop status bar is unchanged.
+- Files: `src/pages/Invoices.jsx`, `src/pages/Estimates.jsx`, `src/components/AutosaveIndicator.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: production build passes; diff re-read. | Not verified: not clicked through in a browser (autosave timing, the mobile pill position on a real phone); editing a paid invoice's total does not recalculate `amount_paid`/status (same as explicit Save).
+- Tag: v1.8.33
 
 ### v1.8.32 — 2026-11-28 18:55 SAST
 - Requested: full project audit, README rewrite, up-to-date CLAUDE.md, an action list for later sessions, and a working agreement + release log so every round is documented.
