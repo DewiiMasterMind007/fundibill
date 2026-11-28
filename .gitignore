@@ -8,3 +8,4 @@ supabase/.temp/
 api/_lib/
 .vercel
 .env*
+.DS_Store

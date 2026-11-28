@@ -1,6 +1,7 @@
 # FundiBill — Project Briefing for Claude Code
 
-**Current version:** 1.6.24 (read from `package.json`)  
+**Current version:** 1.8.31 (read from `package.json`; bump it on every production merge — the footer in the app shows it)  
+**Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
 
@@ -43,9 +44,10 @@ Both targets share the same React/Vite codebase. The `ELECTRON=true` env variabl
 | Versioning | `__APP_VERSION__` injected at build time from `package.json` via `vite.config.js` `define` |
 | Version control | GitHub — `DewiiMasterMind007/fundibill` |
 
-**Active branches:**
-- `main` — production code, deployed to `app.fundibill.online` via Vercel. Currently at `1.8.7`.
-- No active development branch right now. `v2`/`v3`/`v4` were previous rounds of pre-`main` feature branches — `v4` (Google Sign-In, multiple banking accounts) merged into `main` and is now closed. **The next big feature that needs testing outside of `main` gets a new `v5` branch** (not a reused/reopened `v4`) — same pattern: branch off `main`, build and test there, merge back to `main` (and bump the version) when it's ready to go live.
+**Branching:**
+- `main` — production, deployed to `app.fundibill.online` via Vercel on every push. Never commit untested work straight to it.
+- Work happens on a short-lived feature branch cut from `main` (e.g. `fix-line-items`, `fix-smtp-relay-headers`, `fix-auto-email-deliverability`, `audit-and-docs`): push it, test on the Vercel preview URL, then fast-forward merge to `main` and bump the version. The old numbered `v2`–`v4` branches are closed.
+- Edge Functions and the cPanel PHP files do NOT deploy from a git push — see Known Issues #12, #13, #16, #17 for the manual steps.
 
 ---
 
@@ -96,7 +98,7 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `banking_details` | text | JSON `{ bank_name, account_number, branch_code }` — older accounts may have free text. **Legacy single-account storage** — superseded by the `banking_details` table (Section 6 "Multiple Banking Accounts") but kept as-is and still saved from Settings; used only as the fallback source for PDFs/documents with no `banking_details_snapshot` |
 | `payment_methods` | text | JSON array of method names |
 | `expense_categories` | text | JSON array of category names |
-| `email_provider` | text | `'smtp'` or `'gmail'` — Gmail is "coming soon" in the UI |
+| `email_provider` | text | `'smtp'` or `'gmail'` — both fully working (Section 7) |
 | `smtp_host` | text | SMTP server hostname |
 | `smtp_port` | text | SMTP port string — **must be saved as `null` not `""` (integer column in DB)** |
 | `smtp_user` | text | SMTP username / from address |
@@ -127,6 +129,10 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `gmail_token_expiry` | timestamptz | Expiry of `gmail_access_token` — v2 Gmail OAuth feature |
 | `gmail_connected_email` | text | Gmail address connected via OAuth — v2 Gmail OAuth feature |
 | `welcome_email_sent` | boolean | Dedup guard — set `true` by the `send-welcome-email` edge function after the one-time welcome email is sent; prevents re-sending on subsequent `auth.users` updates |
+| `cc_self_on_send` | boolean | **Unused.** Column from the removed "CC myself on every send" setting (`add_cc_self_on_send.sql`); replaced by the per-send "Also send to:" picker (Section 6 "Clients"). Safe to ignore or drop |
+| `email_recurring_message` | text | Default message pre-filled when creating a recurring invoice template (`add_recurring_message_column.sql`) |
+| `settings_wizard_completed` | boolean | `true` once the guided Settings walkthrough has been completed or dismissed (`add_settings_wizard_columns.sql`) |
+| `settings_wizard_step` | integer | Resume point of the Settings walkthrough |
 
 ### `clients` — Client address book
 
@@ -140,6 +146,20 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `phone` | text | |
 | `address` | text | |
 | `website` | text | |
+| `is_archived` | boolean | Clients with invoice/quote history can't be hard-deleted (FK), so they are archived instead: hidden from the client list and picker, history intact (`add_client_archive.sql`). Default `false` |
+
+### `client_contacts` — Additional contacts per client
+
+Introduced by the **Client Contacts** feature (Section 6 "Clients"). Migration: `supabase/migrations/add_client_contacts_table.sql`. The client's own name/email/phone stay the primary contact; this table holds extra contacts offered as opt-in "Also send to:" choices when sending.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | PK |
+| `user_id` | uuid | FK → `auth.users(id)`, `ON DELETE CASCADE` — own RLS policy, same pattern as `payments`/`banking_details` |
+| `client_id` | uuid | FK → `clients(id)`, `ON DELETE CASCADE` |
+| `name` / `phone` / `role` | text | Optional |
+| `email` | text | Required |
+| `created_at` | timestamptz | |
 
 ### `items` — Product/service catalog
 
@@ -183,6 +203,9 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `auto_reminder_last_sent_at` | timestamptz | When the most recent automatic reminder was sent — used to compute the next one (every 3 days once past the first two) |
 | `auto_sent_at` | timestamptz | When `auto_sent` was set `true` |
 | `auto_send_error` | text | Set when auto-send was attempted but failed (or was skipped, e.g. no client email) — surfaced nowhere in the UI yet beyond this column; check it directly in Supabase to diagnose a failed auto-send |
+| `show_banking_details` | boolean | Per-document toggle: `false` hides the banking block on the PDF. Default `true` (`add_show_banking_details.sql`) |
+| `previous_status` | text | Status before the last Mark-as-Paid / approve action, used by the Undo buttons. *No migration in this repo — column exists in the live DB* |
+| `payment_date` / `payment_method` / `paid_at` | date / text / timestamptz | Written by the one-shot Mark-as-Paid flow and by `payments.js` (latest payment date). *No migration in this repo* |
 | `created_at` | timestamptz | |
 
 ### `invoice_items` — Invoice line items
@@ -198,6 +221,7 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `quantity` | numeric |
 | `unit_price` | numeric |
 | `line_total` | numeric (quantity × unit_price) |
+| `sort_order` | integer (0-based line position; NULL on rows saved before `add_atomic_document_save.sql` — see Section 10 "Document save & send rules") |
 
 ### `estimates` — Quote/estimate headers
 
@@ -220,13 +244,15 @@ All tables have Row Level Security enabled. All PKs are UUIDs. Access policy: `a
 | `status` | text | `draft` \| `sent` \| `approved` \| `rejected` \| `converted` |
 | `converted_invoice_id` | uuid | FK → invoices — set when quote is converted to invoice |
 | `banking_details_snapshot` | jsonb | Copy of the selected `banking_details` row at save time — see Section 6 "Multiple Banking Accounts". `NULL` on estimates created before this feature |
+| `show_banking_details` | boolean | Same per-document toggle as on invoices. Default `true` |
+| `previous_status` | text | Status before approve/convert, used by Undo. *No migration in this repo* |
 | `created_at` | timestamptz | |
 
 ### `estimate_items` — Quote line items
 
 > ⚠️ **No `user_id` column.** Same pattern as `invoice_items`. Never insert `user_id` here.
 
-Identical columns to `invoice_items` but with `estimate_id` instead of `invoice_id`.
+Identical columns to `invoice_items` (including `sort_order`) but with `estimate_id` instead of `invoice_id`.
 
 ### `expenses` — Business expense records
 
@@ -257,6 +283,7 @@ Identical columns to `invoice_items` but with `estimate_id` instead of `invoice_
 | `notes` | text | |
 | `email_subject` | text | |
 | `email_message` | text | |
+| `show_banking_details` | boolean | Banking toggle for this template's invoices (first one and cron-created ones). Default `true` (`add_recurring_show_banking_details.sql`) |
 | `auto_send` | boolean | When `true`, `process-recurring-invoices` emails each newly-created invoice to the client automatically — see Section 6 "Auto-Send Recurring Invoices". Default `false` |
 | `auto_send_cc_user` | boolean | When `true` (and `auto_send` is `true`), the FundiBill user also gets a confirmation email each time an invoice is auto-sent. Default `true` |
 | `banking_detail_id` | uuid | FK → `banking_details(id)`, `ON DELETE SET NULL`. Which banking account this template's invoices (first one and every cron-created one) snapshot into `invoices.banking_details_snapshot`. `NULL` → falls back to whichever `banking_details` row is currently the user's default |
@@ -360,9 +387,10 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   │   ├── Items.jsx       — Product/service catalog CRUD
 │   │   ├── Expenses.jsx    — Expense tracking with categories, quickCreate state
 │   │   └── Settings.jsx    — Business profile, logo upload, colour theme, invoice/quote
-│   │                         prefixes, banking details, SMTP config, Gmail toggle (coming soon),
+│   │                         prefixes, banking accounts, Gmail OAuth + custom SMTP config,
 │   │                         Notifications & Messages templates, Document Settings,
-│   │                         subscription management, unsaved-changes detection
+│   │                         subscription management, unsaved-changes detection, guided
+│   │                         setup walkthrough hooks (SettingsWizard)
 │   │
 │   ├── components/
 │   │   ├── Sidebar.jsx          — Liquid-glass gradient sidebar (desktop), dynamic version
@@ -393,8 +421,15 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   │   ├── BankingDetailsSelector.jsx — Used in the invoice/estimate creation forms; a
 │   │   │                                 read-only line with 0-1 saved accounts, a real
 │   │   │                                 <select> once there are 2+. See Section 6.
-│   │   └── BankingDetailModal.jsx     — Add/Edit modal for a single banking account, used
-│   │                                     by Settings.jsx's Banking Details section.
+│   │   ├── BankingDetailModal.jsx     — Add/Edit modal for a single banking account, used
+│   │   │                                 by Settings.jsx's Banking Details section.
+│   │   ├── ClientContactModal.jsx     — Add/Edit modal for an additional client contact
+│   │   ├── SettingsWizard.jsx         — Guided one-setting-at-a-time Settings walkthrough
+│   │   │                                 (App-level overlay; `data-wizard` targets in Settings.jsx)
+│   │   ├── IntegrityBanner.jsx        — Red "line items don't match its total" banner (Section 10)
+│   │   ├── AutosaveIndicator.jsx      — Draft autosave status bar (Section 10)
+│   │   ├── LineMoveButtons.jsx        — Move-up/move-down arrows on invoice/quote lines
+│   │   └── LineOrderNotice.jsx        — "original line order wasn't recorded" notice
 │   │
 │   ├── pdf/
 │   │   ├── PdfDocument.jsx     — THE one PDF layout (quotes, invoices, receipts, reminders,
@@ -435,7 +470,8 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   │                              buildEstimateWhatsAppMessage, sendPdfViaWhatsApp
 │   │
 │   ├── hooks/
-│   │   └── useIsMobile.js      — Returns true when viewport ≤ 768px
+│   │   ├── useIsMobile.js      — Returns true when viewport ≤ 768px
+│   │   └── useAutosave.js      — Debounced, serialised draft autosave (Section 10)
 │   │
 │   └── utils/
 │       ├── sendEmail.js        — Shared provider-routing sendEmail() used by every send flow
@@ -451,6 +487,8 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │       │                          computeTotals — the ONLY way quotes and invoices (header + line
 │       │                          items) are written or re-read. See Section 10 "Document save &
 │       │                          send rules" and Known Issue #16.
+│       ├── clientContacts.js   — getClientContacts, addClientContact, updateClientContact,
+│       │                          deleteClientContact — additional-contacts data layer
 │       └── bankingDetails.js   — getBankingDetails, addBankingDetail, updateBankingDetail,
 │                                   deleteBankingDetail, setDefaultBankingDetail,
 │                                   createBankingSnapshot — multiple-banking-accounts data
@@ -546,10 +584,20 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │       ├── drop_prefix_column_defaults.sql — drops stale Postgres-level DEFAULT 'EST'/'INV'
 │       │                                    on profiles.estimate_prefix/invoice_prefix. Must be
 │       │                                    run manually — see Known Issue #15.
-│       └── add_atomic_document_save.sql  — sort_order on estimate_items/invoice_items +
-│                                            save_estimate_with_items / save_invoice_with_items
-│                                            (atomic, verified saves). Must be run manually, BEFORE
-│                                            the matching app build — see Known Issue #16.
+│       ├── add_atomic_document_save.sql  — sort_order on estimate_items/invoice_items +
+│       │                                    save_estimate_with_items / save_invoice_with_items
+│       │                                    (atomic, verified saves). Must be run manually, BEFORE
+│       │                                    the matching app build — see Known Issue #16.
+│       ├── add_show_banking_details.sql  — show_banking_details on invoices/estimates
+│       ├── add_recurring_show_banking_details.sql — show_banking_details on recurring_invoices
+│       ├── add_recurring_message_column.sql — profiles.email_recurring_message
+│       ├── add_settings_wizard_columns.sql — profiles.settings_wizard_completed/_step
+│       ├── add_client_archive.sql        — clients.is_archived
+│       ├── add_client_contacts_table.sql — client_contacts table + RLS
+│       └── add_cc_self_on_send.sql       — profiles.cc_self_on_send (UNUSED — setting was
+│                                            replaced by the "Also send to:" picker)
+│   (supabase/diagnostics/ — read-only / one-off SQL run by hand in the SQL Editor:
+│    find_damaged_documents.sql, inspect_item_tables.sql, freeze_line_order_estimates.sql/_invoices.sql)
 │
 ├── assets/icon.ico             — App icon for Electron installer / taskbar
 ├── public/
@@ -559,6 +607,11 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │   ├── trust-strip.png         — PayFast trust badge (shown in PlanSelectModal)
 │   └── whatsapp icon.png       — WhatsApp button icon
 │
+├── send-reminder.php           — Repo copy of the cPanel SMTP relay (live file is edited in cPanel —
+│                                  see Known Issue #17); test-build-message.php builds messages
+│                                  offline to test it (never upload that one)
+├── README.md                   — Developer/setup guide
+├── docs/audit-2026-11-28.md    — Full project audit + change log for that pass
 ├── key-generator.html          — Internal browser tool for generating FNDBY licence keys
 │                                  (not deployed; uses same FNV-1a algo as electron/license.js)
 ├── vercel.json                 — SPA rewrite rule + CSP headers; outputDirectory: dist/renderer
@@ -608,6 +661,9 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 - Add new client inline (without leaving the form)
 - Item autocomplete from catalog
 - Recurring invoices: schedule (daily/weekly/monthly/yearly), immediate first invoice creation, `next_send_date` advancement, pause/resume, edit, amber notification banner on auto-creation. Subsequent invoices (beyond the first) are created by the `process-recurring-invoices` cron edge function — see "Auto-Send Recurring Invoices" below. Optional auto-send-by-email per template — same section.
+- **Bulk delete:** Gmail-style row selection on the invoice list with a confirmation before deleting
+- **Show/hide banking details:** per-invoice, per-quote and per-recurring-template toggle (`show_banking_details`); when off the PDF omits the banking block
+- **Draft autosave, integrity banner, line reorder arrows:** see Section 10
 - **Quick-create:** Navigating with `location.state.quickCreate = true` auto-opens new invoice form
 
 ### Partial Payments (`v3`)
@@ -669,7 +725,7 @@ Two things shipped together here, because the second depended on building the fi
 4. Build the email from the user's `profiles.email_invoice_message` template (placeholders `{clientName}`/`{invoiceNumber}`/`{businessName}`/`{amount}`/`{dueDate}`, same syntax as `fillMessageTemplate()` in `src/lib/emailTemplates.js`) or a hardcoded default if that's empty, wrapped in a hand-mirrored copy of `generateInvoiceEmail()`'s branded HTML (Deno can't import the Vite source tree — same reason `send-payment-reminders`/`send-welcome-email` hand-mirror their templates; keep in sync by hand if the email design changes).
 5. Send via the user's configured provider:
    - **Gmail** (`email_provider === 'gmail'`) → calls the existing `POST /api/send-gmail` Vercel function rather than reimplementing Gmail OAuth token refresh + RFC 2822/MIME attachment building a second time in Deno — that logic already exists, is already tested, and stays in one place. `/api/send-gmail.js` was not modified.
-   - **SMTP** (anything else) → sends directly via `denomailer`'s `SMTPClient`, same library `send-payment-reminders/index.ts` already uses, with the PDF attached as a base64 `attachments` entry. Not routed through the `send-reminder.php` PHP relay (unlike the client-side PWA send path) — no browser involved here, so there's no reason to hop through PHP.
+   - **SMTP** (anything else) → posts to the `api.fundibill.online/send-reminder.php` relay (the same one the PWA uses; the original direct `denomailer` approach was abandoned — see Known Issue #12). No `text_body` is sent, so the relay generates a real plain-text part from the HTML (Known Issue #17).
 6. On success: `invoices.auto_sent = true`, `auto_sent_at = now()`, `sent_from_app = true`, `status = 'sent'`. If `auto_send_cc_user` is also on, sends a second, short confirmation email to the *FundiBill user's own* `profiles.email` — this one always goes out from FundiBill's own system mailbox (`noreply@fundibill.online`, via `send-reminder.php` using the `WELCOME_EMAIL_SMTP_*` secrets already set up for `send-welcome-email`), not the user's own Gmail/SMTP, since it's a FundiBill notification rather than something the client should ever see. Subject: `FundiBill - Recurring Invoice {invoiceNumber} sent successfully to {clientName}`. Body uses `buildFundiBillNotificationEmailHtml()` — FundiBill's own hosted logo as the header (not the user's business logo/name), same footer shell as the client-facing invoice email. No em dashes in the subject or body text (deliverability), same rule as `generateTestEmail()`.
 7. On failure: `auto_sent = false`, `auto_send_error` set to the failure reason, full error logged server-side. The in-app notification banner is unaffected either way — see below.
 
@@ -715,9 +771,10 @@ Lets a user save more than one banking account in Settings and choose which one 
 - **Quick-create:** Same `quickCreate` state pattern
 
 ### Clients
-- Add, edit, delete
+- Add, edit, delete — a client that has invoices or quotes can't be deleted (it would orphan document history), so the delete action offers to **archive** it instead (`is_archived`); archived clients are hidden from the list and picker (but stay selectable on documents that already use them) and can be unarchived
 - Per-client history panel: all invoices and quotes for that client
 - Inline add-client in invoice/quote form
+- **Additional contacts (`client_contacts`)**: add/edit/delete extra contacts (name, email, phone, role) in the client panel. They are never CC'd automatically: `SendEmailModal` shows them (plus the user's own address) as opt-in **"Also send to:"** choices, which are sent as Cc, and there is an "Add another address" field. (Replaced the earlier auto-CC-myself setting.)
 - **Quick-create:** `quickCreate` state auto-opens the add-client panel
 
 ### Items (Catalog)
@@ -780,8 +837,8 @@ Lets a user save more than one banking account in Settings and choose which one 
 ### Legacy Licence Keys (FNDBY)
 - Format: `FNDBY-SEG1-SEG2-SEG3` — 5-char prefix + 3 × 4-char base-36 segments
 - SEG3 = `toSeg(fnv1a32("FNDBY" + SEG1 + SEG2))` — checksum
-- `LicenseModal.jsx` handles key entry (still shown for licence-only users if `is_licensed` is their access path)
-- `key-generator.html` — internal tool for generating keys (not deployed)
+- **Status: dormant.** `LicenseModal.jsx` and `electron/license.js` still exist, but nothing renders or calls them any more (checked 2026-11-28) — there is no way to enter a key in the app today. Existing `is_licensed = true` / `subscription_plan = 'lifetime'` rows are still honoured by `isSubscriptionActive()`. Don't re-enable key entry without moving validation server-side (the checksum algorithm lives in client-side files and is trivially forgeable).
+- `key-generator.html` — internal tool for generating keys (not deployed; only meaningful if key entry is ever re-enabled)
 
 ### Settings
 - **Business Profile:** name, business name, address, email, phone, VAT number
@@ -793,6 +850,8 @@ Lets a user save more than one banking account in Settings and choose which one 
 - **Document Settings:** discounts toggle (% or R), expense categories
 - **Email Settings:** Gmail tab (Connect/Disconnect OAuth flow — see Section 7) / Custom SMTP tab. Gmail→SMTP revert restores saved SMTP values via `savedSmtp` ref.
 - **Subscription:** current plan display, cancel subscription button
+- **Setup walkthrough (`SettingsWizard`):** guided one-setting-at-a-time tour of Settings, resumable (`settings_wizard_step`), marked done in `settings_wizard_completed`
+- **Recurring default message:** `email_recurring_message` pre-fills the message of new recurring templates
 - Unsaved-changes detection: warns on browser close and intercepts in-app navigation
 
 ### Tutorial / Onboarding
@@ -868,7 +927,7 @@ Lets a user save more than one banking account in Settings and choose which one 
 - `/api/gmail-callback.js` — Google redirects here with `?code=&state=`. Exchanges the code for tokens at `https://oauth2.googleapis.com/token`, fetches the connected address from `https://www.googleapis.com/oauth2/v2/userinfo` (`response.email`), writes the 4 token columns + `email_provider='gmail'` onto `profiles` (via `SUPABASE_SERVICE_ROLE_KEY`, bypassing RLS), then 302-redirects to `{VITE_APP_URL}/#/settings?gmail=connected` (or `...?gmail=error`). **Note:** the redirect must include the `#/` HashRouter prefix — a plain `/settings?...` path is invisible to react-router under `HashRouter` and the SPA falls back to its default route instead of landing on Settings.
 - `/api/send-gmail.js` — POST endpoint. Accepts `{ user_id, to, subject, html, pdf_base64, pdf_filename, from_name }`.
   - **Token refresh:** fetches the user's tokens via `SUPABASE_SERVICE_ROLE_KEY`; if the access token is expired or within 5 minutes of expiring, refreshes it via `POST https://oauth2.googleapis.com/token` (`grant_type=refresh_token`, using `GMAIL_CLIENT_ID`/`GMAIL_CLIENT_SECRET`) and persists the new `gmail_access_token`/`gmail_token_expiry` back onto `profiles` before sending. If the refresh_token itself has been revoked/expired (e.g. the user removed FundiBill from their Google account permissions manually), returns `401 { error: "Gmail token expired. Please reconnect Gmail in Settings." }`. Also returns `401 { error: "Gmail not connected" }` if no tokens exist at all.
-  - **Message construction:** builds a raw RFC 2822 message (multipart/mixed with a base64 PDF part when `pdf_base64` is present, otherwise a plain `text/html` message), base64url-encodes it, and POSTs to `https://gmail.googleapis.com/gmail/v1/users/me/messages/send`. Returns `{ success: true, messageId }` on success, `500 { error: "Failed to send email", details }` on any other failure.
+  - **Message construction (`buildRawEmail()`, exported for offline testing):** builds a raw RFC 2822 message — `multipart/alternative` with a generated plain-text part and the HTML part (both quoted-printable), wrapped in `multipart/mixed` with a PDF part (base64 wrapped at 76 characters) when `pdf_base64` is present. Header values are stripped of CR/LF and the From name is RFC 2047-encoded or quoted. Gmail adds `Date` and `Message-ID` itself and signs with the connected account's DKIM. The result is base64url-encoded and POSTed to `https://gmail.googleapis.com/gmail/v1/users/me/messages/send`. Returns `{ success: true, messageId }` on success, `500 { error: "Failed to send email", details }` on any other failure.
   - **Subject encoding (RFC 2047):** the `Subject:` header is passed through `encodeEmailSubject()` before being written into the raw message. A raw UTF-8 subject in a MIME header corrupts non-ASCII characters (em dashes, smart quotes, accented characters) in most clients. Pure-ASCII subjects are used as-is; anything else is wrapped in encoded-word syntax: `` =?UTF-8?B?${base64(subject)}?= ``. This is the single choke point for every Gmail send (invoice, estimate, reminder, payment confirmation, test email all funnel through this one endpoint via `src/utils/sendEmail.js`), so the fix covers all of them automatically — no per-caller changes needed.
 
 No other API routes were added for this feature — `gmail-auth.js`, `gmail-callback.js`, and `send-gmail.js` are the complete set.
@@ -907,7 +966,7 @@ sendEmail({ supabase, userId, profile, to, subject, html, pdfBase64, pdfFilename
   - Returns `{ success: true, messageId }` on success.
 - **`profile.email_provider === 'smtp'` (or anything else)** → delegates to the **existing, unmodified** `sendEmail()` in `src/lib/sendEmail.js`, which still does the Electron-IPC-or-PHP-relay routing exactly as before (`window.electronAPI.sendEmail` in the desktop app, `POST https://api.fundibill.online/send-reminder.php` in the PWA). SMTP credentials are pulled from the passed `profile` object (`smtp_host`/`smtp_port`/`smtp_user`/`smtp_password`/`smtp_from_name`). Throws on `{ success: false }`.
 - `pdfBase64` (string) is converted back to an `ArrayBuffer` before being handed to the legacy SMTP path, since that path (and the Electron `send-email` IPC handler in `electron/main.js`) expects a raw buffer, not base64. Also exports `arrayBufferToBase64()` for callers building the PDF as an `ArrayBuffer` via `buildPdfBuffer()`.
-- **Known limitation:** the shared signature only carries one `html` field (no separate plain-text body). For the SMTP/PHP-relay path this means the plain-text fallback (`text_body`) is now the raw HTML string rather than a dedicated plain-text message — a minor regression from the pre-Gmail-integration behavior, which built a separate plain-text string with `PLAIN_TEXT_FOOTER`.
+- **Plain text:** the shared signature carries only `html`. That is fine: the PHP relay (SMTP path) and `api/send-gmail.js` (Gmail path) each generate a real plain-text alternative from the HTML. (`src/lib/sendEmail.js` still sends the HTML as `text_body`; the relay detects that and replaces it. The Electron/nodemailer path still uses the HTML as its text part — see Known Issue #18.)
 
 **Wired into every send flow** (all pass `supabase`, `userId` from `supabase.auth.getUser()`, and the relevant `profile`/`settings` object):
 - `SendEmailModal.jsx` — invoice + estimate send (shared modal, both doc types); also shows the provider indicator described above
@@ -1055,6 +1114,8 @@ If this trigger is added, `AuthCallback.jsx`'s own upsert becomes a harmless no-
 
 17. **`send-reminder.php` produced messages that failed DKIM and landed in junk — fixed on branch `fix-smtp-relay-headers`, NOT yet deployed (upload to cPanel needed):** a relayed invoice showed DKIM FAIL and `X-MC-Relay: Junk` while webmail from the same server passed. Causes found in the live file: no `Date`, `To` or `Message-ID` headers (the sending server's DKIM signature covers those as absent, so the receiving side adding them broke it); `text_body` was the whole HTML page (the PWA path `src/utils/sendEmail.js` passes `message: html`, `src/lib/sendEmail.js` sends `text_body: payload.text || payload.message`); no `Content-Transfer-Encoding` on either text part; and `wordwrap($body, 998, "\r\n", true)` — bodies use bare `\n`, so wordwrap's counter never reset and it replaced a space with a line break roughly every 998 characters (inside tags and sentences). **Now:** headers are always `Date, From, To, Cc, Subject, Message-ID, Reply-To, MIME-Version, Content-Type` (Message-ID `<random.timestamp@from-domain>`; Bcc is envelope-only; CR/LF stripped from every header value; non-ASCII name/subject RFC 2047-encoded); both text parts are CRLF-normalised and quoted-printable with a CTE header (no wordwrap); a real plain-text part is generated from the HTML when `text_body` is empty or looks like HTML; PDF base64 wrapped at 76 with CRLF and an undecodable `pdf_base64` fails with a clear 400; every SMTP reply is checked (greeting 220, EHLO 250, STARTTLS 220 / refused-while-offered fails instead of falling back to clear text, AUTH 334/334/235, MAIL FROM 250, each RCPT 250/251, DATA 354, end 250); rejected recipients are returned in a new `rejected` array (`success` stays true if at least one recipient was accepted, all existing JSON fields unchanged); EHLO uses `gethostname()` (falls back to `fundiai.co.za` if it has no dot); `send.log` (one line per send, domains only, addresses in server replies masked, capped at 1 MB by dropping the oldest half) plus an `.htaccess` deny rule created next to it if missing. All message building lives in `relay_build_message()` at the top of the file; `test-build-message.php` loads it (defining `FUNDIBILL_RELAY_LIB` stops the relay before it reads input or opens a socket) and runs the checks — run `php test-build-message.php` after any change, never upload that file. **cPanel upload:** (1) File Manager → the `api.fundibill.online` folder, download/copy the live `send-reminder.php` to `send-reminder.php.bak-YYYYMMDD`; (2) upload the new `send-reminder.php` over it (UTF-8, no BOM); (3) check that `.htaccess` exists there afterwards and mentions `send.log` (browse to `https://api.fundibill.online/send.log` — it must be 403, not the log); (4) send one test invoice and check Gmail "Show original" (DKIM pass, Date/To/Message-ID present once, no HTML in the plain-text part); (5) to roll back, restore the `.bak` file. **Callers (out of scope for that change, still to do):** `src/utils/sendEmail.js` passes `message: html` so the PWA SMTP path still sends HTML as `text_body` (the relay now replaces it with a generated text version, but the caller should stop sending it); `process-recurring-invoices` and `send-auto-payment-reminders` send the fixed `text_body: 'Please view this email in an HTML-capable client.'` for client emails (better to omit it so the relay generates a real text part) and need redeploying if changed; `send-welcome-email` sends no `text_body` and `notify-new-signup` (calls `api.fundiai.co.za`, a separate relay copy) sends a real text body — neither needs a change for this fix.
 
+18. **Full project audit (2026-11-28) — open items:** the complete report is `docs/audit-2026-11-28.md`. Highest-priority OPEN security items (none were changed in the audit pass; they need coordinated app + function changes): (1) `api/send-gmail.js`, `api/generate-invoice-pdf.js` and `api/gmail-auth.js`/`gmail-callback.js` trust a `user_id` supplied in the request with no session check — anyone who knows a user's UUID can send mail from that user's connected Gmail, fetch an invoice PDF (with an invoice id), or attach their own Google account to someone else's profile (the OAuth `state` is the bare user id, unsigned); (2) `send-reminder.php` is an unauthenticated relay with `Access-Control-Allow-Origin: *` that connects to any SMTP host/port with caller-supplied credentials; (3) the subscription/licence columns on `profiles` are most likely writable by the owner through the Supabase client (RLS is per-row), so a user could grant themselves a plan — verify the live policies and move those columns behind a trigger or service-role-only write; (4) the cron Edge Functions are deployed `--no-verify-jwt` and do not check the caller; (5) the Content-Security-Policy in `vercel.json` allows everything (`*`, `unsafe-inline`, `unsafe-eval`); (6) `nodemailer` 6.x has 12 published advisories (Electron path only) and Electron 31 is out of support; (7) Electron `sandbox: false`, and `pdf:getLogoBase64` reads any path the renderer asks for. Housekeeping found: `LicenseModal.jsx` and the FNDBY licence flow are no longer rendered anywhere (dead code; the key algorithm is forgeable client-side — keep it dead); `src/utils/pdf.js` + `jspdf`/`jspdf-autotable` are unused (kept deliberately); `electron-builder.yml` still lists a non-existent `sql.js` dependency; `profiles.cc_self_on_send` is unused; there is no baseline schema file in the repo for `profiles`, `clients`, `items`, `invoices`, `estimates`, `*_items`, `expenses`, `recurring_invoices`, `licenses` (several live columns like `previous_status` have no migration); `payfast-webhook.php`, `fundibill-buy.php` and the cPanel `.htaccess` are not in the repo so were not audited; there are no automated tests or CI; `Invoices.jsx` (~4,100 lines) and `Settings.jsx` (~2,700) are very large.
+
 ---
 
 ## 10. CODING RULES & PATTERNS
@@ -1136,7 +1197,7 @@ Drafts are stored on the server continuously so nothing is lost when a user navi
 - Build for Electron: `npm run build:win` → `FundiBill-Setup-{version}.exe` in `/dist/`
 - `ELECTRON=true` env var switches Vite `base` to `./` for file-protocol compatibility
 - `release:patch/minor/major` scripts bump version, tag, and push `main` with follow-tags (triggers Electron auto-update via GitHub Releases)
-- **New features on `v2` branch → Vercel preview test → merge to `main`**
+- **New work goes on a feature branch → Vercel preview test → fast-forward merge to `main` + version bump** (see Branching at the top)
 - Do not modify `CLAUDE.md` unless explicitly asked
 
 ### Code Style
