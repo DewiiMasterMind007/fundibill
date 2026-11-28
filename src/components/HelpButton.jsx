@@ -9,7 +9,7 @@
  *   <HelpButton page="settings" label="Help" />   // icon + text pill instead of icon-only circle
  *
  * Accepted page keys:
- *   "dashboard" | "invoices" | "estimates" | "clients" | "items" | "settings"
+ *   "dashboard" | "invoices" | "recurring" | "estimates" | "clients" | "items" | "settings"
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -37,6 +37,22 @@ const HELP = {
       'Use the Share button to send an invoice to your client via WhatsApp or Email.',
       'Overdue invoices are detected automatically based on the due date.',
       'Use Recurring Invoices to automatically generate invoices on a set schedule.',
+    ],
+  },
+  recurring: {
+    title: 'Recurring Invoices',
+    bullets: [
+      'Use a recurring invoice for work you bill again and again, like a monthly retainer, rent or a subscription.',
+      'Tap "+ New", choose the client, then set how often it repeats: daily, weekly, monthly or yearly.',
+      'The First Send Date is when the first invoice is created. If it is today or earlier, the first invoice is created straight away. If it is in the future, it is created automatically on that date.',
+      'Add your line items and VAT once. Every invoice in the series is created from this template, so check the amounts before you save.',
+      'Each new invoice gets the next invoice number and a due date based on your payment terms in Settings.',
+      'Turn on "Automatically send invoice by email" to have each invoice emailed to the client (with the PDF attached) the moment it is created. The client needs an email address saved for this to work.',
+      'Leave auto-send off if you want to review each invoice first. It is then created as a draft and you get a notification banner when it appears.',
+      'Tick "Send me a confirmation email" to get an email from FundiBill each time an invoice is sent automatically.',
+      'Choose which banking account is printed on the invoices, or untick "Show on these invoices" to hide banking details.',
+      'Pause a schedule to stop new invoices without losing it, and resume it any time. Editing a schedule changes future invoices only, not ones already created.',
+      'You can set the default message used for recurring invoices in Settings.',
     ],
   },
   estimates: {

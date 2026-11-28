@@ -2911,14 +2911,17 @@ function RecurringList({ recurring, clients, onNew, onEdit, onPauseResume, onDel
           {!isMobile && <span style={{ color: '#e2e8f0', fontWeight: 300 }}>|</span>}
           <h1 style={{ fontSize: isMobile ? 18 : 24, fontWeight: 700, color: '#0f172a', margin: 0 }}>Recurring Invoices</h1>
         </div>
-        <button
-          onClick={isReadOnly ? undefined : onNew}
-          disabled={isReadOnly}
-          title={isReadOnly ? READONLY_MSG : undefined}
-          style={{ background: '#14b8a6', color: '#fff', border: 'none', borderRadius: 8, padding: isMobile ? '8px 12px' : '10px 18px', fontSize: isMobile ? 13 : 14, fontWeight: 600, cursor: isReadOnly ? 'not-allowed' : 'pointer', opacity: isReadOnly ? 0.45 : 1, whiteSpace: 'nowrap' }}
-        >
-          + New{isMobile ? '' : ' Recurring Invoice'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <button
+            onClick={isReadOnly ? undefined : onNew}
+            disabled={isReadOnly}
+            title={isReadOnly ? READONLY_MSG : undefined}
+            style={{ background: '#14b8a6', color: '#fff', border: 'none', borderRadius: 8, padding: isMobile ? '8px 12px' : '10px 18px', fontSize: isMobile ? 13 : 14, fontWeight: 600, cursor: isReadOnly ? 'not-allowed' : 'pointer', opacity: isReadOnly ? 0.45 : 1, whiteSpace: 'nowrap' }}
+          >
+            + New{isMobile ? '' : ' Recurring Invoice'}
+          </button>
+          <HelpButton page="recurring" />
+        </div>
       </div>
 
       {isMobile ? (

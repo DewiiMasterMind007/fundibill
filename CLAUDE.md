@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.42 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.43 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1320,11 +1320,19 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
 
+### v1.8.43 — 2026-11-28 22:08 SAST
+- Requested: tidy the `notify-new-signup` deploy note in CLAUDE.md; add a Help button to the Recurring Invoices page like the other pages, with tips on setting up a recurring invoice.
+- Changed: Recurring Invoices list page now has the same grey "?" Help button next to "+ New" (desktop and mobile), opening "Help — Recurring Invoices" with 11 tips (intervals, first send date, templates, numbering and due dates, auto-send and the client email requirement, draft review, confirmation copy, banking details, pause/resume, default message). CLAUDE.md: the `notify-new-signup` note now states plainly that it must be deployed with `--no-verify-jwt`.
+- Files: `src/pages/Invoices.jsx`, `src/components/HelpButton.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes. | Not verified: not viewed in a browser (button position on a narrow phone header).
+- Tag: v1.8.43
+
 ### v1.8.42 — 2026-11-28 21:39 SAST
 - Requested: point the new-signup alert email at the same relay as everything else (`api.fundibill.online`).
 - Changed: `notify-new-signup` now posts to `https://api.fundibill.online/send-reminder.php` instead of `https://api.fundiai.co.za/send-reminder.php`, so signup alerts go through the fixed relay (Date/To/Message-ID headers, real plain text, checked SMTP replies, send log). Sender mailbox, recipient and the email content are unchanged. CLAUDE.md section 8 corrected.
 - Files: `supabase/functions/notify-new-signup/index.ts`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
-- Manual steps: **redeploy `notify-new-signup`** (not live until done): `supabase functions deploy notify-new-signup --project-ref hczeuxhvnprhffsnktpf --no-verify-jwt` (use the same JWT setting it was deployed with before; the database webhook on auth.users INSERT calls it). Then sign up a test account and confirm the alert arrives at d@fundiai.co.za.
+- Manual steps: **redeploy `notify-new-signup`** (not live until done): `supabase functions deploy notify-new-signup --project-ref hczeuxhvnprhffsnktpf --no-verify-jwt`. It is deployed with JWT verification OFF (confirmed 2026-11-28: a request with no token reaches the function and returns 500, rather than 401 from the gateway), because the `auth.users` database webhook calls it without a token. Always redeploy it with `--no-verify-jwt`. Then sign up a test account and confirm the alert arrives at d@fundiai.co.za.
 - Verified: one-line change re-read; app build passes. | Not verified: a real alert after deploy.
 - Tag: v1.8.42
 
