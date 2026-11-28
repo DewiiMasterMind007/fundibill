@@ -612,6 +612,7 @@ RLS: `"Users can manage their own banking details" FOR ALL USING (auth.uid() = u
 │                                  offline to test it (never upload that one)
 ├── README.md                   — Developer/setup guide
 ├── docs/audit-2026-11-28.md    — Full project audit + change log for that pass
+├── docs/action-list-2026-11-28.md — Prioritised fix list from the audit with hour estimates (ClickUp-ready)
 ├── key-generator.html          — Internal browser tool for generating FNDBY licence keys
 │                                  (not deployed; uses same FNV-1a algo as electron/license.js)
 ├── vercel.json                 — SPA rewrite rule + CSP headers; outputDirectory: dist/renderer
