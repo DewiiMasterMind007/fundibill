@@ -299,6 +299,7 @@ function AuthenticatedApp() {
       <Route path="/items"     element={<Items />} />
       <Route path="/expenses"  element={<Expenses />} />
       <Route path="/settings"  element={<Settings />} />
+      <Route path="*"          element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )
 

@@ -32,7 +32,7 @@ Do **not** change code, bump versions or push. Look in this codebase first, then
 
 ## Project at a glance
 
-**Current version:** 1.8.38 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
+**Current version:** 1.8.39 (read from `package.json`; bumped every round — the footer in the app shows it; the history is in section 13)  
 **Last full audit:** 2026-11-28 — see `docs/audit-2026-11-28.md` and Known Issue #18  
 **App name:** FundiBill (never "Invoicy")  
 **Author:** FundiAI — info@fundiai.co.za
@@ -1319,6 +1319,14 @@ Every round (see section 0) adds an entry here and a row in the README table, in
 - Verified: <what was checked locally>  | Not verified: <what could not be checked>
 - Tag: vX.Y.Z (git show vX.Y.Z for the exact commit)
 ```
+
+### v1.8.39 — 2026-11-28 21:09 SAST
+- Requested: after signing in the app landed on a blank page until Dashboard was clicked; it must show the live dashboard straight away.
+- Changed: root cause was the URL. Sign-out (and the login screen) leave the address as `#/login`; after the next sign-in the router started on `/login`, which matched no route, so the content area rendered nothing. Added a catch-all route in `App.jsx` that redirects any unknown path (including `/login`) to `/dashboard`, so a fresh sign-in always opens the dashboard.
+- Files: `src/App.jsx`, `CLAUDE.md`, `README.md`, `package.json`, `package-lock.json`.
+- Manual steps: none.
+- Verified: build passes; traced the cause in code (`AuthContext` sets `#/login` on sign-out, `Auth.jsx` sets it on failure, routes had no fallback). | Not verified: not re-tested with a real sign-in on live.
+- Tag: v1.8.39
 
 ### v1.8.38 — 2026-11-28 21:03 SAST
 - Requested: the mobile Recurring Invoices list cuts off behind the bottom navigation and can't be scrolled to the end.
